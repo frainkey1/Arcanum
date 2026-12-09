@@ -6,9 +6,13 @@ Local Windows chat with a WPF desktop, SQLite history, and llama.cpp GGUF infere
 
 ## Setup Once Update within the App
 
+**You only need the main Windows ZIP to install Arcanum.** The Stable Diffusion pack is optional, and Arcanum downloads the app-only update ZIP itself when an update is available.
+
 1. Download [Arcanum-1.0.0-win-x64.zip](https://github.com/frainkey1/Arcanum/releases/download/v1.0.0/Arcanum-1.0.0-win-x64.zip) for Windows x64.
 2. Right-click the ZIP, choose **Extract All…**, and pick a folder you can write to. Open `Arcanum.exe` from the extracted folder. Keep the `app`, `runtime`, and `licenses` folders beside it.
 3. In Arcanum, go to **Settings → Model Library**. Use **Explore Models** to download a compatible chat model, or choose **Link GGUF…** on the **Library** tab to add one you already have. Then select your model in Arc Chat.
+
+**Optional image generation.** Close Arcanum and download the [Stable Diffusion 1.5 pack](https://github.com/frainkey1/Arcanum/releases/download/v1.0.0/Arcanum-Stable-Diffusion-1.5-Q4_0.zip). Choose **Extract All…** and set the destination to the folder that already contains `Arcanum.exe`. The pack adds files to the existing `runtime` and `licenses` folders. Reopen Arcanum and choose **Media and files → Generate images or video**. The pack includes the model license and usage terms.
 
 For future releases, go to **Settings → Support → Check for updates**. When a newer version is available, choose **Download and install**. Arcanum verifies the update, replaces the app files, and restarts. Your chats, settings, and models stay in place. You can also turn on **Automatically check for updates**.
 
