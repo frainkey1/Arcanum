@@ -20,16 +20,23 @@ public partial class MainWindow
 
     private void StartRuntimeUpdateSchedule()
     {
-        runtimeUpdateTimer.Tick += (_, _) => CheckAutomaticRuntimeUpdate();
+        runtimeUpdateTimer.Tick += (_, _) =>
+        {
+            CheckAutomaticRuntimeUpdate();
+            CheckAutomaticAppUpdate();
+        };
         runtimeUpdateTimer.Start();
         CheckAutomaticRuntimeUpdate();
+        CheckAutomaticAppUpdate();
     }
 
     private Task StopRuntimeUpdatesAsync()
     {
         runtimeUpdateTimer.Stop();
         runtimeUpdateCancellation?.Cancel();
-        return runtimeUpdateJob;
+        appUpdateCancellation?.Cancel();
+        appDownloadCancellation?.Cancel();
+        return Task.WhenAll(runtimeUpdateJob, appUpdateJob, appDownloadJob);
     }
 
     private void ShowRuntimeUpdateSettings()
@@ -107,7 +114,9 @@ public partial class MainWindow
         runtimeUpdateAutomatic = automatic;
         RefreshControls();
         runtimeUpdateJob = RunRuntimeUpdateAsync(automatic, installPending, selectedBackend, source);
-        return runtimeUpdateJob;
+        appUpdateCancellation?.Cancel();
+        appDownloadCancellation?.Cancel();
+        return Task.WhenAll(runtimeUpdateJob, appUpdateJob, appDownloadJob);
     }
 
     private async Task RunRuntimeUpdateAsync(bool automatic, bool installPending, ComputeBackend backend, CancellationTokenSource source)

@@ -336,6 +336,7 @@ try
     await MediaGenerationChecks.RunAsync(directory);
     VoiceChecks.Run();
     await RuntimePackChecks.RunAsync(directory);
+    await AppUpdateChecks.RunAsync(directory);
     await DeveloperApiChecks.RunAsync();
     await DocumentExtractionChecks.RunAsync(directory);
     await ProjectResearchChecks.RunAsync(directory);

@@ -36,6 +36,12 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args is [AppUpdateInstaller.ApplyOption, var plan])
+        {
+            Shutdown(await Task.Run(() => AppUpdateInstaller.ApplyAndRestart(plan)));
+            return;
+        }
+
         try
         {
             var overrideData = ReadOption(e.Args, "--data-dir");
@@ -76,6 +82,10 @@ public partial class App : Application
             var recovered = store.RecoverInterruptedReplies();
             MainWindow = new MainWindow(store, runtime, Path.Combine(data, "preferences.json"), recovered);
             MainWindow.Show();
+            if (ReadOption(e.Args, AppUpdateInstaller.CleanupOption) is { } updateDirectory)
+                _ = AppUpdateInstaller.CleanupAsync(data, updateDirectory);
+            if (ReadOption(e.Args, AppUpdateInstaller.ErrorOption) is { } updateError)
+                MessagePrompt.Show(MainWindow, updateError, "Arcanum update", image: MessageBoxImage.Warning);
             if (previousData is not null)
             {
                 var message = previousData.Length > 0

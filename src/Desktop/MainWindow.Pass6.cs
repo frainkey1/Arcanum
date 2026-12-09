@@ -147,6 +147,7 @@ public partial class MainWindow
                 RefreshChatModelLabel();
                 RefreshControls();
             }, isChecked: string.Equals(current, path, StringComparison.OrdinalIgnoreCase));
+        AddMenuAction(menu, "Open model folder", () => modelLibraryView.OpenAssignedModelFolder(current ?? PrimaryWorkspaceModel));
         menu.IsOpen = true;
     }
 

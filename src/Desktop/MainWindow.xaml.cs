@@ -262,6 +262,7 @@ public partial class MainWindow : Window
         DiagnosticsPanel.Visibility = page == DiagnosticsPanel ? Visibility.Visible : Visibility.Collapsed;
         ChatSettingsView.Visibility = page == ChatSettingsView ? Visibility.Visible : Visibility.Collapsed;
         ProfileView.Visibility = page == ProfileView ? Visibility.Visible : Visibility.Collapsed;
+        SupportView.Visibility = page == SupportView ? Visibility.Visible : Visibility.Collapsed;
         UpdateSidebarLayout();
 
         if (openingProfile)
@@ -427,6 +428,12 @@ public partial class MainWindow : Window
     {
         if (sender is Button { Tag: string path })
             await SelectModelAsync(path);
+    }
+
+    private void OpenComposerModelFolder_Click(object sender, RoutedEventArgs e)
+    {
+        ModelMenu.IsOpen = false;
+        modelLibraryView.OpenAssignedModelFolder(EffectiveChatModelPath);
     }
 
     private async void ChooseModel_Click(object sender, RoutedEventArgs e)
@@ -1260,7 +1267,7 @@ public partial class MainWindow : Window
         e.Cancel = true;
         if (closing)
             return;
-        if (!quittingFromTray && (desktopPreferences.CloseConfirmation == 1 ||
+        if (pendingAppInstall is null && !quittingFromTray && (desktopPreferences.CloseConfirmation == 1 ||
                 desktopPreferences.CloseConfirmation == 0 && closingFromShortcut) &&
             MessagePrompt.Show(this, "Close Arcanum?", "Arcanum", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
@@ -1271,6 +1278,8 @@ public partial class MainWindow : Window
         if (WorkspacePages.Children.OfType<ArtifactEditorView>().Any(editor => !editor.ConfirmClose()))
             return;
         if (!FlushDraft())
+            return;
+        if (pendingAppInstall is { } update && !StartStagedAppUpdate(update))
             return;
         SaveCurrentWindow();
         closing = true;

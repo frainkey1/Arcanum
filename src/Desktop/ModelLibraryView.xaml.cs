@@ -271,17 +271,18 @@ internal partial class ModelLibraryView : UserControl
         var workspace = WorkspaceForControl(anchor);
         var (chat, action, vision, projector) = workspacePaths.GetValueOrDefault(workspace);
         var (chatPicker, actionPicker, visionPicker, _) = WorkspaceModelButtons(workspace);
+        var (bundledVision, bundledProjector) = VisionMediaView.BundledPackPaths();
         if (anchor == chatPicker)
-            OpenModelRoleMenu(anchor, chat, path => Pick(WorkspaceModelRole.Chat, path), [("Clear selection", null)]);
+            OpenModelRoleMenu(anchor, chat, path => Pick(WorkspaceModelRole.Chat, path), [("Clear selection", null)], chat);
         else if (anchor == actionPicker)
-            OpenModelRoleMenu(anchor, action, path => Pick(WorkspaceModelRole.Action, path), [("Off", null), ("Use chat model", "")]);
+            OpenModelRoleMenu(anchor, action, path => Pick(WorkspaceModelRole.Action, path),
+                [("Off", null), ("Use chat model", "")], action == "" ? chat : action);
         else if (anchor == visionPicker)
             OpenRoleFileMenu(anchor, vision, "Use bundled vision", ModelAssignment.Vision, projector,
-                path => Pick(WorkspaceModelRole.Vision, path),
-                workspace == ChatWorkspace.Chat ? vision ?? VisionMediaView.BundledPackPaths().Model : null);
+                path => Pick(WorkspaceModelRole.Vision, path), vision ?? bundledVision);
         else
             OpenRoleFileMenu(anchor, projector, "Use bundled projector", ModelAssignment.Projector, vision,
-                path => Pick(WorkspaceModelRole.Projector, path));
+                path => Pick(WorkspaceModelRole.Projector, path), projector ?? bundledProjector);
 
         void Pick(WorkspaceModelRole role, string? path) => WorkspaceModelPicked?.Invoke(workspace, role, path);
     }
@@ -311,12 +312,7 @@ internal partial class ModelLibraryView : UserControl
             menu.Items.Add(item);
         }
         menu.Items.Add(browse);
-        if (Path.IsPathFullyQualified(revealPath ?? "") && Path.GetDirectoryName(revealPath) is { } folder)
-        {
-            var reveal = new MenuItem { Header = "Open model folder", ToolTip = folder };
-            reveal.Click += (_, _) => Run(() => OpenFolder(folder));
-            menu.Items.Add(reveal);
-        }
+        AddOpenModelFolder(menu, revealPath);
         anchor.ContextMenu = menu;
         menu.IsOpen = true;
 
@@ -330,7 +326,7 @@ internal partial class ModelLibraryView : UserControl
     }
 
     private void OpenModelRoleMenu(Button anchor, string? selected, Action<string?> pick,
-        IReadOnlyList<(string Label, string? Path)> additional)
+        IReadOnlyList<(string Label, string? Path)> additional, string? revealPath)
     {
         var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
         foreach (var choice in additional)
@@ -339,6 +335,7 @@ internal partial class ModelLibraryView : UserControl
             .OrderBy(model => readModelName(model.Path) ?? model.Name, StringComparer.CurrentCultureIgnoreCase);
         foreach (var model in choices)
             AddChoice(readModelName(model.Path) ?? model.Name, model.Path);
+        AddOpenModelFolder(menu, revealPath);
         anchor.ContextMenu = menu;
         menu.IsOpen = true;
 
@@ -348,6 +345,32 @@ internal partial class ModelLibraryView : UserControl
                 IsChecked = string.Equals(path, selected, StringComparison.OrdinalIgnoreCase) };
             item.Click += (_, _) => pick(path);
             menu.Items.Add(item);
+        }
+    }
+
+    private string? AssignedModelFolder(string? modelPath) => Path.IsPathFullyQualified(modelPath ?? "")
+        ? Path.GetDirectoryName(modelPath)
+        : library?.ManagedFolder;
+
+    private void AddOpenModelFolder(ContextMenu menu, string? modelPath)
+    {
+        var reveal = new MenuItem { Header = "Open model folder", ToolTip = AssignedModelFolder(modelPath) };
+        reveal.Click += (_, _) => OpenAssignedModelFolder(modelPath);
+        menu.Items.Add(reveal);
+    }
+
+    internal void OpenAssignedModelFolder(string? modelPath)
+    {
+        try
+        {
+            var folder = AssignedModelFolder(modelPath) ?? throw new IOException("The model library folder is unavailable.");
+            if (!Path.IsPathFullyQualified(modelPath ?? ""))
+                Directory.CreateDirectory(folder);
+            OpenFolder(folder);
+        }
+        catch (Exception error) when (Expected(error))
+        {
+            MessagePrompt.Show(Window.GetWindow(this), error.Message, "Open model folder", image: MessageBoxImage.Warning);
         }
     }
 
@@ -1190,7 +1213,7 @@ internal partial class ModelLibraryView : UserControl
         return dialog.ShowDialog(Window.GetWindow(this)) == true ? dialog.FolderName : null;
     }
 
-    private static void OpenFolder(string path)
+    internal static void OpenFolder(string path)
     {
         if (!Directory.Exists(path))
             throw new DirectoryNotFoundException("Reconnect the drive or choose an available model folder.");

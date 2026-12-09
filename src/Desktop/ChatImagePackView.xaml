@@ -11,6 +11,7 @@
                         <MenuItem x:Name="UseBundledPackItem" Header="Bundled Image gen" IsCheckable="True"
                                   Click="UseBundledPack_Click"/>
                         <MenuItem Header="Choose pack folder…" Click="ChoosePack_Click"/>
+                        <MenuItem Header="Open model folder" Click="OpenModelFolder_Click"/>
                     </ContextMenu>
                 </Button.ContextMenu>
             </Button>

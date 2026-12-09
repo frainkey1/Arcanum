@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -43,6 +44,19 @@ internal partial class ChatImagePackView : UserControl
         var picker = new OpenFolderDialog { Title = "Choose the Z-Image-Turbo pack folder" };
         if (picker.ShowDialog(Window.GetWindow(this)) == true)
             PackChanged?.Invoke(picker.FolderName);
+    }
+
+    private void OpenModelFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (ImagePackPicker.ToolTip is string folder)
+                ModelLibraryView.OpenFolder(folder);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            MessagePrompt.Show(Window.GetWindow(this), error.Message, "Open model folder", image: MessageBoxImage.Warning);
+        }
     }
 
     private void UseBundledPack_Click(object sender, RoutedEventArgs e)

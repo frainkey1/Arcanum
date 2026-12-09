@@ -425,5 +425,7 @@ public partial class MainWindow
         bool TypingAssistance = true, bool BrowserSearchPredictions = true,
         IntroductionStyle ChatIntroduction = IntroductionStyle.Workspace,
         IntroductionStyle CodeIntroduction = IntroductionStyle.Workspace,
-        IntroductionStyle WorkIntroduction = IntroductionStyle.Workspace);
+        IntroductionStyle WorkIntroduction = IntroductionStyle.Workspace,
+        bool AppAutoUpdate = false, bool AppUpdateMonthly = false,
+        DateTimeOffset? AppUpdateCheck = null, string? LatestAppRelease = null);
 }

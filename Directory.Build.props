@@ -3,5 +3,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The pinned SDK's GitHub Source Link task only accepts SHA-1 commit IDs. -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/Arcanum/</PathMap>
   </PropertyGroup>
 </Project>

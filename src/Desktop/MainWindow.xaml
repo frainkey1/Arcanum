@@ -478,6 +478,8 @@
                             Tag="{Binding Visibility, ElementName=DiagnosticsPanel}" Click="Diagnostics_Click"/>
                     <Button x:Name="ProfileSettingsButton" Content="Profile" Style="{StaticResource SettingsSection}"
                             Tag="{Binding Visibility, ElementName=ProfileView}" Click="Profile_Click"/>
+                    <Button x:Name="SupportSettingsButton" Content="Support" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=SupportView}" Click="SupportSettings_Click"/>
                 </StackPanel>
                 </ScrollViewer>
                 </Grid>
@@ -814,6 +816,8 @@
                                             <Button x:Name="ChooseModelButton" Content="Add GGUF…" Click="ChooseModel_Click" Margin="0,0,8,0"/>
                                             <Button x:Name="OpenModelLibraryButton" Content="Model Library" Click="ModelLibrary_Click"/>
                                         </DockPanel>
+                                        <Button Content="Open model folder" Click="OpenComposerModelFolder_Click"
+                                                HorizontalAlignment="Left" Margin="0,6,0,0"/>
                                     </StackPanel>
                                     <StackPanel x:Name="ReasoningCard" Visibility="Collapsed" Margin="3,2">
                                         <DockPanel Margin="0,0,0,10">
@@ -1083,6 +1087,57 @@
                     </Grid>
                 </DockPanel>
             </Border>
+        </Grid>
+        <Grid x:Name="SupportView" Grid.Column="1" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Padding="26,16" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                <TextBlock Text="Support" FontSize="22" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1"/>
+            </Border>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="26,22">
+                    <TextBlock Text="Update" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level2"/>
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button x:Name="CheckAppUpdateButton" Content="Check for updates" Click="CheckAppUpdate_Click" Margin="0,0,8,4"/>
+                        <Button Content="GitHub Releases" Tag="Releases" Click="SupportLink_Click" Margin="0,0,8,4"/>
+                        <Button x:Name="InstallAppUpdateButton" Content="Download and install" Click="InstallAppUpdate_Click"
+                                Visibility="Collapsed" Margin="0,0,8,4"/>
+                        <Button x:Name="CancelAppDownloadButton" Content="Cancel download" Click="CancelAppDownload_Click"
+                                Visibility="Collapsed" Margin="0,0,8,4"/>
+                        <Button x:Name="ViewAppReleaseButton" Content="View release" Tag="Latest" Click="SupportLink_Click"
+                                Visibility="Collapsed" Margin="0,0,8,4"/>
+                    </WrapPanel>
+                    <WrapPanel Margin="0,4,0,0">
+                        <CheckBox x:Name="AppAutoUpdateOption" Content="Automatically check for updates"
+                                  Click="AppUpdateSettings_Changed" VerticalAlignment="Center" Margin="0,0,12,5"/>
+                        <ComboBox x:Name="AppUpdateFrequencyOption" Width="125" AutomationProperties.Name="App update frequency"
+                                  SelectionChanged="AppUpdateSettings_Changed" Margin="0,0,0,5">
+                            <ComboBoxItem Content="Weekly"/>
+                            <ComboBoxItem Content="Monthly"/>
+                        </ComboBox>
+                    </WrapPanel>
+                    <TextBlock Text="Checks while Arcanum is open. Installing an update restarts Arcanum."
+                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    <TextBlock x:Name="AppUpdateStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                               Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock Text="Documentation" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"
+                               AutomationProperties.HeadingLevel="Level2"/>
+                    <Button Content="Read the documentation on GitHub" Tag="Documentation" Click="SupportLink_Click"
+                            HorizontalAlignment="Left"/>
+                    <TextBlock Text="About Arcanum" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,6"
+                               AutomationProperties.HeadingLevel="Level2"/>
+                    <TextBlock x:Name="AppVersionText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                    <TextBlock Text="Developed by: Frainkey1" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/>
+                    <TextBlock Text="Local AI chat and workspaces for Windows."
+                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                    <Button Content="Arcanum on GitHub" Tag="Repository" Click="SupportLink_Click" HorizontalAlignment="Left"/>
+                    <TextBlock Text="Donate" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"
+                               AutomationProperties.HeadingLevel="Level2"/>
+                    <Button Content="Donate with PayPal" Tag="Donate" Click="SupportLink_Click" HorizontalAlignment="Left"/>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
         <Grid x:Name="ProfileView" Grid.Column="1" Visibility="Collapsed">
             <Grid.RowDefinitions>

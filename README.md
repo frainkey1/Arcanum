@@ -14,6 +14,8 @@ From this directory in PowerShell:
 
 Publish prints the path to the self-contained Windows x64 desktop executable. Open the model picker beside **Send**. Choose **Add GGUF…** for the first model, such as the reference model under `artifacts/turn1/assets`. To switch models later, filter the list and select a model. Selection starts the worker automatically.
 
+Open **Settings → Support** to check for app releases, read the documentation, or visit the project on GitHub. Optional weekly or monthly checks run while Arcanum is open. Download and install verifies the update ZIP, replaces the app files, and restarts Arcanum. User data and runtime packs stay in place. For a public update, pass `-Version X.Y.Z` to `Publish.ps1` and attach the generated `Arcanum-win-x64-app.zip` to the matching GitHub release tag `vX.Y.Z`. The update ZIP is intended for existing installations. The publish folder contains the app and bundled runtime for a fresh installation.
+
 Choose CPU or Vulkan under **Settings → Runtime → GGUF backend**. The selection is saved and applied to the current model when chat is idle.
 
 Open **Settings → Chat** to set **Reply style** and preview emojis at the size used in chat. **Off** uses the model's default behavior. **Occasional** and **Expressive** encourage one or two emojis when they fit the reply. **Gesture skin tone** guides the model when it chooses a gesture with a skin-tone variant. Replies stay Unicode for saved chats and copying. The artwork is bundled for offline use.
