@@ -1,0 +1,65 @@
+<UserControl x:Class="Arcanum.Desktop.BrowserTabView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Arcanum.Desktop"
+             xmlns:web="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf">
+    <DockPanel Margin="5,3,5,5">
+        <StackPanel DockPanel.Dock="Top">
+            <DockPanel>
+                <Button x:Name="BrowserOptionsButton" DockPanel.Dock="Right" Content="⋯" Width="29" Padding="0"
+                        Margin="5,0,0,0" ToolTip="Browser options" AutomationProperties.Name="Browser options"
+                        Click="BrowserOptions_Click" IsEnabled="False">
+                    <Button.ContextMenu>
+                        <ContextMenu x:Name="BrowserOptionsMenu" Placement="Custom" MinWidth="180"
+                                     AutomationProperties.Name="Browser options" Opened="BrowserOptions_Opened">
+                            <MenuItem x:Name="ReadPageItem" Header="Use page text in chat" Click="UsePageInChat_Click"/>
+                            <MenuItem x:Name="DevToolsItem" Header="Open developer tools" Click="OpenDevTools_Click"/>
+                            <Separator/>
+                            <MenuItem x:Name="FindItem" Header="Find in page" Click="Find_Click"/>
+                            <MenuItem x:Name="PrintItem" Header="Print…" Click="Print_Click"/>
+                            <MenuItem x:Name="ScreenshotItem" Header="Take a screenshot…" Click="Screenshot_Click"/>
+                            <MenuItem x:Name="ZoomInItem" Header="Zoom in" Click="ZoomIn_Click"/>
+                            <MenuItem x:Name="ZoomOutItem" Header="Zoom out" Click="ZoomOut_Click"/>
+                            <MenuItem x:Name="ZoomResetItem" Header="Reset zoom" Click="ZoomReset_Click"/>
+                            <MenuItem x:Name="ComposerVisibilityItem" Header="Hide composer" Click="ComposerVisibility_Click"/>
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button x:Name="BackButton" Content="‹" Width="22" Padding="0" Margin="0,0,2,0"
+                            ToolTip="Back" AutomationProperties.Name="Back" Click="Back_Click" IsEnabled="False"/>
+                    <Button x:Name="ForwardButton" Content="›" Width="22" Padding="0" Margin="0,0,2,0"
+                            ToolTip="Forward" AutomationProperties.Name="Forward" Click="Forward_Click" IsEnabled="False"/>
+                    <Button x:Name="ReloadButton" Content="↻" Width="23" Padding="0" Margin="0,0,3,0"
+                            ToolTip="Reload" AutomationProperties.Name="Reload" Click="Reload_Click" IsEnabled="False"/>
+                </StackPanel>
+                <Grid>
+                    <TextBox x:Name="AddressBox" Style="{StaticResource AddressPill}" local:TypingAssist.IsTarget="True"
+                             ContextMenu="{StaticResource BrowserEditMenu}"
+                             AutomationProperties.Name="Search DuckDuckGo or enter a web address"
+                             ToolTip="Search DuckDuckGo or enter a web address" PreviewKeyDown="Address_KeyDown"/>
+                    <TextBlock Text="Search DuckDuckGo or enter a web address" Margin="12,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" IsHitTestVisible="False">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=AddressBox}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </DockPanel>
+            <DockPanel Margin="0,5,0,5">
+                <Button x:Name="UseInChatButton" DockPanel.Dock="Right" Content="Ask Arcanum" Padding="7,3"
+                        ToolTip="Ask about selected text in your current chat" IsEnabled="False" Click="AskArcanum_Click"/>
+                <TextBlock x:Name="BrowserStatus" Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,0,4,0"
+                           TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+        </StackPanel>
+        <web:WebView2 x:Name="WebPage" DefaultBackgroundColor="#101345"/>
+    </DockPanel>
+</UserControl>

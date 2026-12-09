@@ -1,0 +1,21 @@
+<UserControl x:Class="Arcanum.Desktop.ChatImagePackView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <DockPanel Margin="0,0,0,8">
+            <TextBlock Text="Image" VerticalAlignment="Center" Width="115"/>
+            <Button x:Name="ImagePackPicker" Content="Bundled Image gen" HorizontalAlignment="Left"
+                    AutomationProperties.Name="Image generation pack" Click="ImagePackPicker_Click">
+                <Button.ContextMenu>
+                    <ContextMenu Placement="Bottom">
+                        <MenuItem x:Name="UseBundledPackItem" Header="Bundled Image gen" IsCheckable="True"
+                                  Click="UseBundledPack_Click"/>
+                        <MenuItem Header="Choose pack folder…" Click="ChoosePack_Click"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
+        </DockPanel>
+        <TextBlock x:Name="PackStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
+                   Margin="115,0,0,8" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+</UserControl>

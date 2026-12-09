@@ -1,0 +1,10 @@
+$root = Split-Path -Parent $PSScriptRoot
+$cacheRoot = Join-Path $root 'artifacts'
+$env:DOTNET_CLI_HOME = Join-Path $cacheRoot 'dotnet-cli'
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
+$env:DOTNET_NOLOGO = '1'
+$env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = 'true'
+$env:NUGET_PACKAGES = Join-Path $cacheRoot 'nuget/packages'
+$env:NUGET_HTTP_CACHE_PATH = Join-Path $cacheRoot 'nuget/http'
+$env:NUGET_SCRATCH = Join-Path $cacheRoot 'nuget/scratch'

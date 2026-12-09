@@ -1,0 +1,9 @@
+Arcanum's bundled Stable Diffusion 1.5 checkpoint is the Second State Q4_0
+GGUF quantization of runwayml/stable-diffusion-v1-5. Arcanum ships the published
+file without modification.
+
+Model and attribution: https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF
+
+The model is subject to the CreativeML Open RAIL-M license, including the use
+restrictions in Section 5 and Attachment A. See the accompanying
+stable-diffusion-1.5-CreativeML-Open-RAIL-M.txt.

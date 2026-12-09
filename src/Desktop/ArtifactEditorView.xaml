@@ -1,0 +1,163 @@
+<UserControl x:Class="Arcanum.Desktop.ArtifactEditorView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:web="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+             Background="{DynamicResource Page}" Foreground="{DynamicResource Text}">
+    <UserControl.Resources>
+        <Style x:Key="ArtifactText" TargetType="TextBox" BasedOn="{StaticResource RoundedTextBox}">
+            <Setter Property="Background" Value="{DynamicResource Panel}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Accent}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="AcceptsReturn" Value="True"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+        </Style>
+        <Style x:Key="ArtifactAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,5,5"/>
+            <Setter Property="Padding" Value="8,5"/>
+        </Style>
+        <Style x:Key="RevisionHeading" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,4,6"/>
+        </Style>
+        <Style x:Key="RevisionSelector" TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="MinHeight" Value="27"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <Border x:Name="PickerFrame" CornerRadius="8" BorderThickness="1"
+                                    BorderBrush="{DynamicResource Line}" Background="{DynamicResource Sidebar}">
+                                <Grid>
+                                    <ContentPresenter Content="{TemplateBinding SelectionBoxItem}"
+                                                      ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                      IsHitTestVisible="False" Margin="8,4,22,4" VerticalAlignment="Center"/>
+                                    <TextBlock Text="▾" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right"
+                                               Margin="0,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                    <ToggleButton Focusable="False" AutomationProperties.Name="Show artifact revisions"
+                                                  IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="ToggleButton">
+                                                <Border Background="Transparent"/>
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+                                </Grid>
+                            </Border>
+                            <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   Focusable="False" AllowsTransparency="True">
+                                <Border Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                                        CornerRadius="8" MaxHeight="{TemplateBinding MaxDropDownHeight}" MinWidth="{Binding ActualWidth, ElementName=PickerFrame}">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="PickerFrame" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PickerFrame" Property="Background" Value="{DynamicResource SelectedPanel}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="PickerFrame" Property="Opacity" Value="0.55"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ComboBoxItem">
+                                    <Border x:Name="RevisionRow" CornerRadius="6" Padding="8,5" Background="Transparent">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsHighlighted" Value="True">
+                                            <Setter TargetName="RevisionRow" Property="Background" Value="{DynamicResource SelectedPanel}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="12,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="ArtifactTitle" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"
+                   AutomationProperties.HeadingLevel="Level2"/>
+        <WrapPanel Grid.Row="1" Margin="0,8,0,4">
+            <ComboBox x:Name="RevisionPicker" Width="205" Margin="0,0,8,4" MaxDropDownHeight="225"
+                      Style="{StaticResource RevisionSelector}" AutomationProperties.Name="Artifact revisions"
+                      SelectionChanged="Revision_SelectionChanged">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock x:Name="RevisionStatus" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"
+                       Margin="0,0,0,4" AutomationProperties.LiveSetting="Polite"/>
+        </WrapPanel>
+        <StackPanel Grid.Row="2" Margin="0,0,0,4">
+        <Expander x:Name="AnalysisDetails" Header="Analysis details" Foreground="{DynamicResource Text}"
+                  Visibility="Collapsed" Margin="0,0,0,6"/>
+        <WrapPanel>
+            <Button x:Name="SaveButton" Content="_Save revision" Style="{StaticResource ArtifactAction}" Click="Save_Click"/>
+            <Button x:Name="PreviewButton" Content="_Preview" Style="{StaticResource ArtifactAction}" Click="Preview_Click"/>
+            <Button x:Name="CompareButton" Content="Co_mpare" Style="{StaticResource ArtifactAction}" Click="Compare_Click"/>
+            <Button x:Name="RestoreButton" Content="_Restore revision" Style="{StaticResource ArtifactAction}" Click="Restore_Click"/>
+            <Button x:Name="CopyButton" Content="_Copy" Style="{StaticResource ArtifactAction}" Click="Copy_Click"/>
+            <Button x:Name="ExportButton" Content="_Export…" Style="{StaticResource ArtifactAction}" Click="Export_Click"/>
+            <Button x:Name="ReloadButton" Content="Reload revisions" Style="{StaticResource ArtifactAction}"
+                    Click="Reload_Click" Visibility="Collapsed"/>
+        </WrapPanel>
+        </StackPanel>
+        <TextBox x:Name="DocumentText" Grid.Row="3" Style="{StaticResource ArtifactText}"
+                 AutomationProperties.Name="Artifact content" TextChanged="Document_Changed" PreviewKeyDown="Document_KeyDown"/>
+        <Grid x:Name="Comparison" Grid.Row="3" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="9"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <TextBlock x:Name="OlderHeading" DockPanel.Dock="Top" Style="{StaticResource RevisionHeading}"/>
+                <TextBox x:Name="OlderText" Style="{StaticResource ArtifactText}" IsReadOnly="True"
+                         AutomationProperties.Name="Older revision content"/>
+            </DockPanel>
+            <DockPanel Grid.Column="2">
+                <TextBlock x:Name="CurrentHeading" DockPanel.Dock="Top" Style="{StaticResource RevisionHeading}"/>
+                <TextBox x:Name="CurrentText" Style="{StaticResource ArtifactText}" IsReadOnly="True"
+                         AutomationProperties.Name="Current saved revision content"/>
+            </DockPanel>
+        </Grid>
+        <Border x:Name="PreviewPanel" Grid.Row="3" BorderThickness="1" BorderBrush="{DynamicResource Line}" CornerRadius="8" Visibility="Collapsed">
+            <web:WebView2 x:Name="PreviewPage" DefaultBackgroundColor="#FFFFFF" AutomationProperties.Name="Artifact print preview"/>
+        </Border>
+        <TextBlock x:Name="Feedback" Grid.Row="4" Margin="0,7,0,0" Foreground="{DynamicResource Accent}"
+                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    </Grid>
+</UserControl>

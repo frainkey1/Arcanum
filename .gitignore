@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+.vs/
+artifacts/
+runtime/
+*.gguf
+*.sqlite3*
+__pycache__/
+*.py[cod]
+/.arcanum/
+/preferences.json
+/profile-photo.png

@@ -1,0 +1,15 @@
+LocalChat built-in speech presets
+
+Kokoro-82M is provided by hexgrad under Apache 2.0.
+https://huggingface.co/hexgrad/Kokoro-82M
+The packaged model license is included in runtime/local-tts/kokoro-int8-multi-lang-v1_0/LICENSE.
+
+The Windows speech worker and the model packaging are provided by the sherpa-onnx project.
+https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.6
+The worker includes ONNX Runtime and eSpeak NG. Source and license information:
+https://github.com/microsoft/onnxruntime
+https://github.com/espeak-ng/espeak-ng
+
+SoundTouch.Net 2.3.2 is distributed as a separate library under LGPL-2.1-or-later.
+https://github.com/owoudenberg/soundtouch.net
+See SoundTouch.Net-LICENSE.txt for the license.

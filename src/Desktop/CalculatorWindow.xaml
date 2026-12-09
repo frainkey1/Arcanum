@@ -1,0 +1,51 @@
+<Window x:Class="Arcanum.Desktop.CalculatorWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Calculator" Width="272" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}"
+        FontFamily="Segoe UI" FontSize="16"
+        FocusManager.FocusedElement="{Binding ElementName=Display}"
+        PreviewKeyDown="Calculator_KeyDown" PreviewTextInput="Calculator_TextInput">
+    <Window.Resources>
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="MinHeight" Value="37"/>
+            <Setter Property="Padding" Value="6,3"/>
+            <EventSetter Event="Click" Handler="Key_Click"/>
+        </Style>
+    </Window.Resources>
+    <StackPanel Margin="12">
+        <TextBox x:Name="Display" Text="0" IsReadOnly="True" TextAlignment="Right" FontSize="25"
+                 Background="{DynamicResource Page}" Margin="2,2,2,8"
+                 AutomationProperties.Name="Calculator display" AutomationProperties.LiveSetting="Polite"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+            </Grid.RowDefinitions>
+            <Button Content="C" Tag="C" ToolTip="Clear (Delete)" AutomationProperties.Name="Clear"/>
+            <Button Grid.Column="1" Content="±" Tag="sign" ToolTip="Change sign (F9)" AutomationProperties.Name="Change sign"/>
+            <Button Grid.Column="2" Content="⌫" Tag="backspace" ToolTip="Backspace" AutomationProperties.Name="Backspace"/>
+            <Button Grid.Column="3" Content="÷" Tag="/" AutomationProperties.Name="Divide"/>
+            <Button Grid.Row="1" Content="7" Tag="7"/>
+            <Button Grid.Row="1" Grid.Column="1" Content="8" Tag="8"/>
+            <Button Grid.Row="1" Grid.Column="2" Content="9" Tag="9"/>
+            <Button Grid.Row="1" Grid.Column="3" Content="×" Tag="*" AutomationProperties.Name="Multiply"/>
+            <Button Grid.Row="2" Content="4" Tag="4"/>
+            <Button Grid.Row="2" Grid.Column="1" Content="5" Tag="5"/>
+            <Button Grid.Row="2" Grid.Column="2" Content="6" Tag="6"/>
+            <Button Grid.Row="2" Grid.Column="3" Content="−" Tag="-" AutomationProperties.Name="Subtract"/>
+            <Button Grid.Row="3" Content="1" Tag="1"/>
+            <Button Grid.Row="3" Grid.Column="1" Content="2" Tag="2"/>
+            <Button Grid.Row="3" Grid.Column="2" Content="3" Tag="3"/>
+            <Button Grid.Row="3" Grid.Column="3" Content="+" Tag="+" AutomationProperties.Name="Add"/>
+            <Button Grid.Row="4" Grid.ColumnSpan="2" Content="0" Tag="0"/>
+            <Button x:Name="DecimalButton" Grid.Row="4" Grid.Column="2" Content="." Tag="." AutomationProperties.Name="Decimal separator"/>
+            <Button Grid.Row="4" Grid.Column="3" Content="=" Tag="=" Background="{DynamicResource SelectedPanel}"
+                    BorderBrush="{DynamicResource BlueOutline}" AutomationProperties.Name="Equals"/>
+        </Grid>
+    </StackPanel>
+</Window>

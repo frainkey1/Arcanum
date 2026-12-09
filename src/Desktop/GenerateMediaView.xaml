@@ -1,0 +1,143 @@
+<UserControl x:Class="Arcanum.Desktop.GenerateMediaView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="MediaField" TargetType="TextBox" BasedOn="{StaticResource RoundedTextBox}">
+            <Setter Property="Background" Value="{DynamicResource Panel}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Text}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="MinHeight" Value="28"/>
+        </Style>
+        <Style x:Key="MediaPicker" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Content" Value="Browse…"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
+            <Setter Property="Padding" Value="7,4"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="12">
+            <ComboBox x:Name="GenerationMode" SelectionChanged="Mode_Changed"
+                      AutomationProperties.Name="Generation mode">
+                <ComboBoxItem Content="Text to image"/>
+                <ComboBoxItem Content="Image to image"/>
+                <ComboBoxItem Content="Text to video"/>
+            </ComboBox>
+            <TextBlock x:Name="ModeRequirements" Foreground="{DynamicResource Muted}" Margin="0,6,0,8"/>
+            <Expander x:Name="PackConfiguration" Header="Local generation pack"
+                      Foreground="{DynamicResource Text}" Margin="0,0,0,10">
+                <StackPanel Margin="0,6,0,0">
+                    <TextBlock Foreground="{DynamicResource Muted}">
+                        Select files from your local drive. Keep the Windows x64 Vulkan archive together after extracting it.
+                    </TextBlock>
+                    <TextBlock Margin="0,5,0,8">
+                        <Hyperlink Foreground="{DynamicResource Accent}"
+                                   NavigateUri="https://github.com/leejet/stable-diffusion.cpp/releases/tag/master-1202-825c96f"
+                                   RequestNavigate="Source_Requested">Vulkan runtime</Hyperlink>
+                        <Run Text=" · "/>
+                        <Hyperlink Foreground="{DynamicResource Accent}"
+                                   NavigateUri="https://github.com/leejet/stable-diffusion.cpp/blob/825c96f/docs/models/sd.md"
+                                   RequestNavigate="Source_Requested">Image pack</Hyperlink>
+                        <Run Text=" · "/>
+                        <Hyperlink Foreground="{DynamicResource Accent}"
+                                   NavigateUri="https://github.com/leejet/stable-diffusion.cpp/blob/825c96f/docs/models/wan.md"
+                                   RequestNavigate="Source_Requested">Video pack</Hyperlink>
+                    </TextBlock>
+                    <TextBlock Text="Stable-diffusion.cpp Vulkan worker"/>
+                    <DockPanel Margin="0,2,0,6">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource MediaPicker}" Click="Browse_Click"
+                                Tag="{Binding ElementName=WorkerPath}" AutomationProperties.Name="Browse for sd-cli.exe"/>
+                        <TextBox x:Name="WorkerPath" Style="{StaticResource MediaField}" AutomationProperties.Name="sd-cli.exe path"/>
+                    </DockPanel>
+                    <StackPanel x:Name="ImagePackFields">
+                        <TextBlock Text="Stable Diffusion 1.5 checkpoint"/>
+                        <DockPanel Margin="0,2,0,6">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource MediaPicker}" Click="Browse_Click"
+                                    Tag="{Binding ElementName=ImageCheckpoint}" AutomationProperties.Name="Browse for image checkpoint"/>
+                            <TextBox x:Name="ImageCheckpoint" Style="{StaticResource MediaField}" AutomationProperties.Name="Image checkpoint path"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="VideoPackFields" Visibility="Collapsed">
+                        <TextBlock Text="Wan 2.1 T2V 1.3B checkpoint"/>
+                        <DockPanel Margin="0,2,0,6">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource MediaPicker}" Click="Browse_Click"
+                                    Tag="{Binding ElementName=WanCheckpoint}" AutomationProperties.Name="Browse for Wan checkpoint"/>
+                            <TextBox x:Name="WanCheckpoint" Style="{StaticResource MediaField}" AutomationProperties.Name="Wan checkpoint path"/>
+                        </DockPanel>
+                        <TextBlock Text="Wan UMT5-XXL GGUF encoder"/>
+                        <DockPanel Margin="0,2,0,6">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource MediaPicker}" Click="Browse_Click"
+                                    Tag="{Binding ElementName=WanEncoder}" AutomationProperties.Name="Browse for Wan encoder"/>
+                            <TextBox x:Name="WanEncoder" Style="{StaticResource MediaField}" AutomationProperties.Name="Wan encoder path"/>
+                        </DockPanel>
+                        <TextBlock Text="Wan 2.1 VAE"/>
+                        <DockPanel Margin="0,2,0,6">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource MediaPicker}" Click="Browse_Click"
+                                    Tag="{Binding ElementName=WanVae}" AutomationProperties.Name="Browse for Wan VAE"/>
+                            <TextBox x:Name="WanVae" Style="{StaticResource MediaField}" AutomationProperties.Name="Wan VAE path"/>
+                        </DockPanel>
+                        <TextBlock Text="FFmpeg with libx264"/>
+                        <DockPanel Margin="0,2,0,6">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource MediaPicker}" Click="Browse_Click"
+                                    Tag="{Binding ElementName=FfmpegPath}" AutomationProperties.Name="Browse for FFmpeg"/>
+                            <TextBox x:Name="FfmpegPath" Style="{StaticResource MediaField}" AutomationProperties.Name="FFmpeg path"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <Button Content="Save pack paths" Click="SavePack_Click" HorizontalAlignment="Left"/>
+                </StackPanel>
+            </Expander>
+            <StackPanel x:Name="SourceField" Visibility="Collapsed" Margin="0,0,0,8">
+                <TextBlock Text="Source image"/>
+                <DockPanel Margin="0,2,0,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource MediaPicker}" Click="Browse_Click"
+                            Tag="{Binding ElementName=SourceImage}" AutomationProperties.Name="Browse for source image"/>
+                    <TextBox x:Name="SourceImage" Style="{StaticResource MediaField}" AutomationProperties.Name="Source image path"/>
+                </DockPanel>
+            </StackPanel>
+            <TextBlock Text="Prompt"/>
+            <TextBox x:Name="PromptInput" Style="{StaticResource MediaField}" Margin="0,3,0,7"
+                     MinHeight="64" MaxHeight="130" MaxLength="2000" TextWrapping="Wrap"
+                     AcceptsReturn="True" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Generation prompt"/>
+            <WrapPanel>
+                <Button x:Name="GenerateButton" Content="Generate" Click="Generate_Click" Margin="0,0,5,5"/>
+                <Button x:Name="CancelButton" Content="Cancel job" Click="Cancel_Click" IsEnabled="False" Margin="0,0,5,5"/>
+            </WrapPanel>
+            <ProgressBar x:Name="JobProgress" Height="3" IsIndeterminate="True" Visibility="Collapsed" Margin="0,2,0,5"/>
+            <TextBlock x:Name="JobStatus" Foreground="{DynamicResource Muted}" Margin="0,2,0,7"
+                       AutomationProperties.LiveSetting="Polite"/>
+            <StackPanel x:Name="JobResults" Visibility="Collapsed">
+                <TextBlock Text="Generation history" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <ListBox x:Name="JobList" SelectionChanged="Job_Changed" DisplayMemberPath="Description"
+                         AutomationProperties.Name="Generation history" MaxHeight="110"
+                         Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}"
+                         BorderBrush="{DynamicResource Line}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource RoundedListBoxItem}">
+                            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                </ListBox>
+                <TextBlock x:Name="SelectedJobStatus" Foreground="{DynamicResource Muted}" Margin="0,5,0,5"/>
+                <Image x:Name="ImagePreview" MaxHeight="300" Stretch="Uniform"
+                       Visibility="Collapsed" AutomationProperties.Name="Generated image preview"/>
+                <MediaElement x:Name="VideoPreview" MaxHeight="260" Stretch="Uniform"
+                              LoadedBehavior="Manual" UnloadedBehavior="Close" Visibility="Collapsed"
+                              MediaFailed="Video_Failed" MediaEnded="Video_Ended"
+                              AutomationProperties.Name="Generated video preview"/>
+                <WrapPanel Margin="0,5,0,0">
+                    <Button x:Name="PlayButton" Content="Play clip" Click="Play_Click"
+                            Visibility="Collapsed" Margin="0,0,5,0"/>
+                    <Button x:Name="ExportButton" Content="Export…" Click="Export_Click" IsEnabled="False"/>
+                </WrapPanel>
+                <TextBlock x:Name="PreviewStatus" Foreground="{DynamicResource Muted}" Margin="0,5,0,0"
+                           AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

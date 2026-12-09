@@ -1,0 +1,1680 @@
+<Window x:Class="Arcanum.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Arcanum.Desktop"
+        xmlns:web="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="Arcanum" Icon="Assets/Arcanum.ico" Height="780" Width="1100" MinWidth="690" MinHeight="470"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Page}"
+        FontFamily="Segoe UI" FontSize="14" Foreground="{DynamicResource Text}"
+        Loaded="Window_Loaded" PreviewKeyDown="Window_KeyDown">
+    <Window.Resources>
+        <PathGeometry x:Key="CopyMessageIcon" Figures="M 5,4 V 1 H 13 V 9 H 10 M 1,4 H 10 V 13 H 1 Z"/>
+        <Style x:Key="ChatHeaderSwitch" TargetType="ToggleButton">
+            <Setter Property="Width" Value="54"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="9"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Grid x:Name="SwitchSurface" Background="Transparent">
+                            <StackPanel VerticalAlignment="Center">
+                                <ContentPresenter HorizontalAlignment="Center"/>
+                                <Grid Width="26" Height="14" Margin="0,2,0,0">
+                                    <Border x:Name="SwitchTrack" CornerRadius="7" Background="{DynamicResource Panel}"
+                                            BorderBrush="{DynamicResource Line}" BorderThickness="1"/>
+                                    <Ellipse x:Name="SwitchKnob" Width="10" Height="10" Margin="3,0,0,0"
+                                             HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource Muted}">
+                                        <Ellipse.RenderTransform>
+                                            <TranslateTransform/>
+                                        </Ellipse.RenderTransform>
+                                    </Ellipse>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                                <Setter TargetName="SwitchTrack" Property="BorderBrush" Value="{DynamicResource BlueOutline}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="SwitchTrack" Property="BorderBrush" Value="{DynamicResource Text}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                                <Setter TargetName="SwitchTrack" Property="Background" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="SwitchKnob" Property="Fill" Value="{DynamicResource Page}"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SwitchKnob"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                                             To="10" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SwitchKnob"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                                             To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="SwitchSurface" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MediaInspectorTab" TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Surface" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}"
+                                BorderThickness="1" CornerRadius="16" Margin="0,0,4,3" Padding="8,5">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SelectedPanel}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ContextMenu x:Key="DeleteChatMenu" Style="{StaticResource ChatContextMenu}" Opened="DeleteChatMenu_Opened">
+            <MenuItem Header="Archive chat" Click="ArchiveChat_Click"/>
+            <MenuItem Header="Delete chat…" Click="DeleteChat_Click"/>
+            <MenuItem Header="Move to project…" Click="MoveChat_Click"/>
+            <MenuItem Header="Export chat…" Click="ExportChat_Click"/>
+        </ContextMenu>
+        <ContextMenu x:Key="ProfileMenu" Style="{StaticResource ChatContextMenu}" Placement="Top" MinWidth="144"
+                     AutomationProperties.Name="Profile menu">
+            <MenuItem Header="Settings" Click="Settings_Click"/>
+        </ContextMenu>
+        <Style x:Key="RailButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style x:Key="ProfileButton" TargetType="Button" BasedOn="{StaticResource RailButton}">
+            <Style.Resources>
+                <CornerRadius x:Key="ButtonCorners">18</CornerRadius>
+            </Style.Resources>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Background" Value="{DynamicResource SelectedPanel}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BlueOutline}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+        </Style>
+        <DataTemplate x:Key="AssistantMessageText">
+            <local:ReplyText ContentText="{Binding Text, Mode=OneWay}"
+                             BorderThickness="0" Background="Transparent" Foreground="{DynamicResource Text}"
+                             FontSize="15" Padding="0" IsReadOnlyCaretVisible="False"
+                             HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="{Binding Label}"/>
+        </DataTemplate>
+        <DataTemplate x:Key="UserMessageText">
+            <AdornerDecorator>
+                <local:EmojiTextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                    EmojiBackground="{DynamicResource Panel}"
+                                    BorderThickness="0" Background="Transparent" Foreground="{DynamicResource Text}"
+                                    FontSize="15" Padding="0" IsReadOnlyCaretVisible="False"
+                                    AutomationProperties.Name="{Binding Label}"/>
+            </AdornerDecorator>
+        </DataTemplate>
+        <Style x:Key="SettingsSection" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Style.Triggers>
+                <Trigger Property="Tag" Value="{x:Static Visibility.Visible}">
+                    <Setter Property="Background" Value="{DynamicResource Panel}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="RuntimeChoice" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="ChoiceFrame" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}"
+                                BorderThickness="1" CornerRadius="16" Padding="12,11">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="24"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="15" Height="15" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,3,0,0">
+                                    <Ellipse x:Name="ChoiceRing" Stroke="{DynamicResource Muted}" StrokeThickness="1.5"/>
+                                    <Ellipse x:Name="ChoiceDot" Width="7" Height="7" Fill="{DynamicResource Accent}" Visibility="Collapsed"/>
+                                </Grid>
+                                <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="ChoiceFrame" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="ChoiceRing" Property="Stroke" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="ChoiceDot" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChoiceFrame" Property="Background" Value="{DynamicResource SelectedPanel}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ChoiceFrame" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ChoiceFrame" Property="Opacity" Value="0.65"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Grid x:Name="WindowLayout" Background="{DynamicResource Page}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SidebarColumn" Width="232"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Border x:Name="SidebarSurface" Grid.Column="0" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource BlueOutline}"
+                BorderThickness="0,0,1,0" CornerRadius="18">
+            <DockPanel>
+                <Border x:Name="RailSurface" DockPanel.Dock="Left" Width="54" Background="{DynamicResource Panel}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="18,0,0,18"/>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Visibility, ElementName=ChatView}" Value="Visible"/>
+                                        <Condition Binding="{Binding Visibility, ElementName=ConversationPane}" Value="Collapsed"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="CornerRadius" Value="18"/>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Grid Margin="0,13,0,16">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel>
+                            <Button x:Name="HomeButton" Click="Home_Click" ToolTip="Home" AutomationProperties.Name="Home">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource RailButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Visibility, ElementName=ChatView}" Value="Visible">
+                                                <Setter Property="Background" Value="{DynamicResource SelectedPanel}"/>
+                                                <Setter Property="BorderBrush" Value="{DynamicResource BlueOutline}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Text}" StrokeThickness="1.5"
+                                      StrokeLineJoin="Round" Data="M 2,7 L 8,2 L 14,7 L 14,14 L 10,14 L 10,10 L 6,10 L 6,14 L 2,14 Z"/>
+                            </Button>
+                            <Button x:Name="PluginsRailButton" Style="{StaticResource RailButton}" Click="Plugins_Click" Margin="0,9,0,0"
+                                    ToolTip="Plugins" AutomationProperties.Name="Plugins">
+                                <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Text}" StrokeThickness="1.4"
+                                      Data="M 3,2 V 7 M 11,2 V 7 M 1,7 H 13 M 2,7 V 10 Q 2,13 5,13 H 9 Q 12,13 12,10 V 7 M 7,13 V 17"/>
+                            </Button>
+                            <Button x:Name="SkillsRailButton" Style="{StaticResource RailButton}" Click="Skills_Click" Margin="0,9,0,0"
+                                    ToolTip="Skills" AutomationProperties.Name="Skills">
+                                <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Text}" StrokeThickness="1.4"
+                                      Data="M 2,2 H 7 Q 9,2 9,4 Q 9,2 11,2 H 16 V 13 H 11 Q 9,13 9,15 Q 9,13 7,13 H 2 Z M 9,4 V 15"/>
+                            </Button>
+                            <StackPanel Visibility="{Binding Visibility, ElementName=ChatView}">
+                            <Button x:Name="SidebarToggleButton" Style="{StaticResource RailButton}" Click="ToggleSidebar_Click" Margin="0,9,0,0"
+                                    ToolTip="Collapse sidebar" AutomationProperties.Name="Collapse sidebar">
+                                <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Text}" StrokeThickness="1.5"
+                                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      RenderTransformOrigin="0.5,0.5" Data="M 3,2 L 3,14 M 12,4 L 8,8 L 12,12">
+                                    <Path.RenderTransform>
+                                        <ScaleTransform x:Name="SidebarToggleDirection"/>
+                                    </Path.RenderTransform>
+                                </Path>
+                            </Button>
+                            <Button x:Name="CompactNewChatButton" Style="{StaticResource RailButton}" Click="NewChat_Click"
+                                    Visibility="Collapsed" Margin="0,9,0,0" BorderBrush="{DynamicResource BlueOutline}"
+                                    Background="{DynamicResource SelectedPanel}" ToolTip="New chat" AutomationProperties.Name="New chat">
+                                <Path Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource Text}" StrokeThickness="1.6"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 1,7 L 13,7 M 7,1 L 7,13"/>
+                            </Button>
+                            </StackPanel>
+                        </StackPanel>
+                        <Button x:Name="ProfileMenuButton" Grid.Row="1" Style="{StaticResource ProfileButton}"
+                                Click="ProfileMenu_Click" ToolTip="Profile menu" AutomationProperties.Name="Profile menu">
+                            <Grid Width="23" Height="23">
+                                <Path x:Name="ProfileRailDefault" Width="18" Height="18" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="M 6,5 A 3,3 0 1 1 12,5 A 3,3 0 1 1 6,5 M 2,16 C 2,9 16,9 16,16"/>
+                                <Ellipse x:Name="ProfileRailPhoto" Visibility="Collapsed"/>
+                            </Grid>
+                        </Button>
+                    </Grid>
+                </Border>
+                <Grid>
+                <DockPanel x:Name="ConversationPane" Margin="12,17,14,20">
+                <StackPanel DockPanel.Dock="Top">
+                    <Button x:Name="ChatWorkspacePicker" Click="ChatWorkspacePicker_Click" Background="Transparent"
+                            BorderThickness="0" Padding="2,0" Margin="0,0,0,18" HorizontalAlignment="Left"
+                            ToolTip="Switch chat workspace" AutomationProperties.Name="Switch chat workspace">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="ChatWorkspaceLabel" Text="Arc Chat" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock Text="▾" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NewChatButton" Style="{StaticResource NewChatAction}" Click="NewChat_Click" HorizontalContentAlignment="Left"
+                            AutomationProperties.Name="New chat" Margin="0,0,0,18">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="+" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="New chat" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ProjectPickerButton" Click="OpenProjects_Click" HorizontalContentAlignment="Stretch"
+                            Margin="0,0,0,8" ToolTip="Browse projects" AutomationProperties.Name="Browse projects and import chats">
+                        <DockPanel>
+                            <TextBlock Text="▾" DockPanel.Dock="Right" Margin="6,0,0,0"/>
+                            <TextBlock x:Name="ProjectPickerLabel" Text="All chats" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                    </Button>
+                    <Border CornerRadius="16" BorderThickness="1" Background="{DynamicResource Panel}" Margin="0,0,0,11">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Grid>
+                            <TextBox x:Name="HistorySearch" MaxLength="240" Padding="8,5" BorderThickness="0"
+                                     Background="Transparent" Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Accent}"
+                                     AutomationProperties.Name="Search chats" ToolTip="Search chat titles and messages"
+                                     TextChanged="HistorySearch_Changed"/>
+                            <TextBlock Text="Search chats" Foreground="{DynamicResource Muted}" Margin="9,0" VerticalAlignment="Center"
+                                       IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=HistorySearch}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </Border>
+                    <TextBlock Text="Conversations" Foreground="{DynamicResource Muted}" Margin="2,0,0,8"/>
+                </StackPanel>
+                <Border x:Name="ChatSidebarInfo" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,8,0,0"
+                        Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                        CornerRadius="14" Padding="9,7">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock x:Name="SidebarTime" DockPanel.Dock="Right" FontWeight="SemiBold" Margin="3,0,0,0"/>
+                            <TextBlock x:Name="SidebarDate" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <TextBlock x:Name="SidebarWeather" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="SidebarWeatherCity" FontSize="11" Foreground="{DynamicResource Muted}"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                    </StackPanel>
+                </Border>
+                <Grid>
+                <Viewbox x:Name="SidebarArcanumMark" MaxWidth="122" MaxHeight="122" Margin="12"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <Viewbox.Style>
+                        <Style TargetType="Viewbox">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding HasItems, ElementName=History}" Value="False"/>
+                                        <Condition Binding="{Binding Text, ElementName=HistorySearch}" Value=""/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Viewbox.Style>
+                    <Canvas Width="100" Height="100">
+                        <Canvas.OpacityMask>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#50000000" Offset="0"/>
+                                <GradientStop Color="#FF000000" Offset="0.57"/>
+                                <GradientStop Color="#84000000" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Canvas.OpacityMask>
+                        <Path Data="M 24,66 Q 50,53 76,66 L 81,80 Q 50,64 19,80 Z"
+                              Clip="M 50,26 L 87,100 H 13 Z" Fill="{DynamicResource BlueOutline}" Opacity="0.38"/>
+                        <Path Data="M 8,92 L 50,8 L 92,92" Stroke="{DynamicResource Text}" Opacity="0.22"
+                              StrokeThickness="16" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    </Canvas>
+                </Viewbox>
+                <ListBox x:Name="History" Background="Transparent" Foreground="{DynamicResource Text}" BorderThickness="0"
+                         AutomationProperties.Name="Conversations"
+                         PreviewMouseRightButtonDown="History_RightButtonDown"
+                         SelectionChanged="History_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ScrollViewer Focusable="False" CanContentScroll="True"
+                                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          Background="{TemplateBinding Background}">
+                                <ItemsPresenter/>
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ListBox.Template>
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource RoundedListBoxItem}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+                            <Setter Property="Padding" Value="10,7"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Margin" Value="0,0,0,3"/>
+                            <Setter Property="ContextMenu" Value="{StaticResource DeleteChatMenu}"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="HistoryRow" Padding="{TemplateBinding Padding}" Background="Transparent"
+                                                BorderBrush="Transparent" BorderThickness="1" CornerRadius="16">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="HistoryRow" Property="Background" Value="{DynamicResource Panel}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="HistoryRow" Property="Background" Value="{DynamicResource SelectedPanel}"/>
+                                                <Setter TargetName="HistoryRow" Property="BorderBrush" Value="{DynamicResource Line}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="HistoryRow" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <local:EmojiLabel ContentText="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"
+                                              AutomationProperties.Name="{Binding Title}"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <ListBox x:Name="HistoryMatches" Background="Transparent" BorderThickness="0" Visibility="Collapsed"
+                         AutomationProperties.Name="Chat search results" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         SelectionChanged="HistoryMatch_Selected">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource RoundedListBoxItem}">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Padding" Value="7,6"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <local:EmojiLabel ContentText="{Binding Title}" TextTrimming="CharacterEllipsis"
+                                                  AutomationProperties.Name="{Binding Title}"/>
+                                <local:EmojiLabel ContentText="{Binding Snippet}" TextTrimming="CharacterEllipsis"
+                                                  Foreground="{DynamicResource Muted}" FontSize="12" AutomationProperties.Name="{Binding Snippet}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="NoHistoryMatches" Visibility="Collapsed" Margin="7,8" Text="No matching chats."
+                           Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                </Grid>
+                </DockPanel>
+                <ScrollViewer x:Name="SettingsSidebar" Visibility="Collapsed" Margin="12,17,14,20" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Settings" FontSize="24" FontWeight="SemiBold" Margin="2,0,0,18"/>
+                    <Button x:Name="GeneralSettingsButton" Content="General" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=GeneralSettingsView}" Click="GeneralSettings_Click"/>
+                    <Button x:Name="ModelLibrarySettingsButton" Content="Model Library" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=ModelLibraryPanel}" Click="ModelLibrary_Click"/>
+                    <Button x:Name="ChatSettingsButton" Content="Chat" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=ChatSettingsView}" Click="ChatSettings_Click"/>
+                    <Button x:Name="ComposerSettingsButton" Content="Composer" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=ComposerSettingsView}" Click="ComposerSettings_Click"/>
+                    <Button x:Name="ReasoningSettingsButton" Content="Reasoning" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=ReasoningSettingsView}" Click="ReasoningSettings_Click"/>
+                    <Button x:Name="RuntimeSettingsButton" Content="Runtime" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=RuntimeView}" Click="RuntimeSettings_Click"/>
+                    <Button x:Name="DevicesSettingsButton" Content="Devices" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=DevicesSettingsView}" Click="DevicesSettings_Click"/>
+                    <Button x:Name="BrowserSettingsButton" Content="Browser" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=BrowserSettingsView}" Click="BrowserSettings_Click"/>
+                    <Button x:Name="PermissionsSettingsButton" Content="Permissions" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=PermissionsPanel}" Click="Permissions_Click"/>
+                    <Button x:Name="DeveloperSettingsButton" Content="Developer API" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=DeveloperPanel}" Click="DeveloperSettings_Click"/>
+                    <Button x:Name="DiagnosticsSettingsButton" Content="Diagnostics" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=DiagnosticsPanel}" Click="Diagnostics_Click"/>
+                    <Button x:Name="ProfileSettingsButton" Content="Profile" Style="{StaticResource SettingsSection}"
+                            Tag="{Binding Visibility, ElementName=ProfileView}" Click="Profile_Click"/>
+                </StackPanel>
+                </ScrollViewer>
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="ChatSurface" Grid.Column="1" IsHitTestVisible="False"/>
+        <Grid x:Name="ChatView" Grid.Column="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*"/>
+                <ColumnDefinition x:Name="WorkspaceColumn" Width="0"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Border x:Name="ChatHeader" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BlueOutline}"
+                    BorderThickness="0,0,0,1" Padding="18,7">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <Button x:Name="BranchPickerButton" Content="Branches" Visibility="Collapsed"
+                                Margin="0,0,6,0" Padding="8,4" Click="OpenBranches_Click"/>
+                        <Button x:Name="ProjectWorkspaceButton" Content="Project" Visibility="Collapsed"
+                                Margin="0,0,6,0" Padding="8,4" ToolTip="Project sources and notes"
+                                AutomationProperties.Name="Project sources and notes" Click="ProjectWorkspace_Click"/>
+                        <ToggleButton x:Name="TemporaryChatButton" Content="Temporary" Click="TemporaryChat_Click"
+                                      Style="{StaticResource ChatHeaderSwitch}" ToolTip="Start or leave a temporary chat"
+                                      AutomationProperties.Name="Temporary chat"/>
+                        <ToggleButton x:Name="ThemeToggleButton" Content="Dark" Click="ThemeToggle_Click"
+                                      Style="{StaticResource ChatHeaderSwitch}" Margin="5,0,0,0"
+                                      AutomationProperties.Name="Dark theme"/>
+                        <Button x:Name="ContextButton" Width="30" Height="30" Padding="0" Margin="5,0,0,0" ToolTip="Context"
+                                AutomationProperties.Name="Context" Click="Context_Click">
+                            <Path Data="M 2,3 H 14 M 2,8 H 14 M 2,13 H 14 M 6,1 V 5 M 10,6 V 10 M 6,11 V 15"
+                                  Width="16" Height="16" Stroke="{DynamicResource Text}" StrokeThickness="1.25"
+                                  Stretch="Uniform" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        </Button>
+                        <Popup x:Name="ContextPreview" PlacementTarget="{Binding ElementName=ContextButton}"
+                               Placement="Custom" AllowsTransparency="True" StaysOpen="False">
+                            <Border Width="254" Padding="13" CornerRadius="16" BorderBrush="{DynamicResource Line}"
+                                    BorderThickness="1" Background="{DynamicResource Sidebar}"
+                                    KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="Window_KeyDown">
+                                <StackPanel>
+                                    <TextBlock Text="Context" FontSize="15" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="ContextPreviewScope" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Muted}"/>
+                                    <TextBlock x:Name="ContextPreviewMessages" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="ContextPreviewProject" Margin="0,3,0,0" Foreground="{DynamicResource Muted}"
+                                               TextWrapping="Wrap"/>
+                                    <Button x:Name="ViewAllContextButton" Content="View all" ToolTip="View all context"
+                                            AutomationProperties.Name="View all context" Click="ViewAllContext_Click"
+                                            HorizontalAlignment="Right" Margin="0,10,0,0" Padding="8,4"/>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                        <Button x:Name="WorkspaceToggleButton" Width="30" Height="30" Padding="0" Margin="5,0,0,0"
+                                ToolTip="Show tabs (Ctrl+Shift+B)" AutomationProperties.Name="Show tabs"
+                                Click="WorkspaceToggle_Click">
+                            <Path Data="M 1,2 H 15 V 14 H 1 Z M 10,2 V 14" Width="16" Height="16"
+                                  Stroke="{DynamicResource Text}" StrokeThickness="1.25" Stretch="Uniform"/>
+                        </Button>
+                    </StackPanel>
+                    <local:EmojiLabel x:Name="ChatTitle" ContentText="New chat" VerticalAlignment="Center"
+                                      FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                      AutomationProperties.Name="{Binding ContentText, RelativeSource={RelativeSource Self}}"/>
+                </DockPanel>
+            </Border>
+
+            <Grid x:Name="TranscriptSurface" Grid.Row="1" Margin="22,12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="EmptyChat" Text="Start a conversation" FontSize="25"
+                           VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                <ListBox x:Name="Transcript" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}"
+                         AutomationProperties.Name="Chat transcript" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" SelectionMode="Single">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource RoundedListBoxItem}">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Focusable" Value="False"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <ContentPresenter Margin="0,0,0,12"/>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <Border x:Name="MessageSurface" Padding="4,9" CornerRadius="18">
+                                    <StackPanel>
+                                        <TextBlock x:Name="SenderLabel" Text="{Binding Label}" Foreground="{DynamicResource Muted}"
+                                                   FontWeight="SemiBold" FontSize="12" Margin="0,0,0,5"/>
+                                        <ContentControl x:Name="MessageContent" Content="{Binding}"
+                                                        ContentTemplate="{StaticResource AssistantMessageText}"
+                                                        Focusable="False"/>
+                                        <StackPanel x:Name="InlineImageReply" Margin="0,5,0,0">
+                                            <Image Source="{Binding InlineImage}" MaxWidth="540" MaxHeight="460"
+                                                   Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"
+                                                   AutomationProperties.Name="Generated image"/>
+                                            <Button Content="Save image…" Click="SaveInlineImage_Click" HorizontalAlignment="Left"
+                                                    Padding="7,3" Margin="0,6,0,0" FontSize="12"/>
+                                        </StackPanel>
+                                        <Button x:Name="EmptyReplyRetry" Content="Retry" Click="EmptyReplyRetry_Click"
+                                                IsEnabled="{Binding CanRetryEmpty}" Visibility="Collapsed"
+                                                HorizontalAlignment="Left" Margin="5,0,0,0"/>
+                                        <WrapPanel HorizontalAlignment="Left" Margin="5,0,0,0">
+                                            <Button x:Name="ResearchResultButton" Content="Sources and artifacts" Click="ShowResearchResult_Click"
+                                                    Visibility="Collapsed" Padding="7,3" Margin="0,4,5,0" FontSize="12"/>
+                                            <Button x:Name="OpenGeneratedMediaButton" Content="Open media" Click="OpenGeneratedMedia_Click"
+                                                    Visibility="Collapsed" Padding="7,3" Margin="0,4,5,0" FontSize="12"/>
+
+                                            <Button x:Name="ForkReplyButton" Click="ForkReply_Click" ToolTip="Branch in new chat" AutomationProperties.Name="Branch in new chat"
+                                                    IsEnabled="{Binding CanRevise}" Visibility="Collapsed" Padding="4,3" Margin="0,4,4,0" Background="Transparent">
+                                                <Path Data="M 1,7 H 5 L 10,2 H 13 M 10,2 H 13 V 5 M 5,7 L 10,12 H 13 M 10,12 H 13 V 9"
+                                                      Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource Muted}" StrokeThickness="1.25" StrokeLineJoin="Round"/>
+                                            </Button>
+                                            <Button x:Name="CopyReplyButton" Click="CopyMessage_Click" ToolTip="Copy" AutomationProperties.Name="Copy"
+                                                    Visibility="Collapsed" Padding="4,3" Margin="0,4,4,0" Background="Transparent">
+                                                <Path Data="{StaticResource CopyMessageIcon}"
+                                                      Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource Muted}" StrokeThickness="1.25" StrokeLineJoin="Round"/>
+                                            </Button>
+                                            <Button x:Name="SpeakReplyButton" Click="SpeakReply_Click" ToolTip="Read aloud" AutomationProperties.Name="Read aloud"
+                                                    Visibility="Collapsed" Padding="4,3" Margin="0,4,4,0" Background="Transparent">
+                                                <Path Data="M 1,5 H 4 L 8,2 V 12 L 4,9 H 1 Z M 10,5 Q 12,7 10,9 M 12,3 Q 16,7 12,11"
+                                                      Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource Muted}" StrokeThickness="1.25" StrokeLineJoin="Round"/>
+                                            </Button>
+                                            <Button x:Name="SaveProjectNoteButton" Content="Save as note" Click="SaveReplyAsProjectNote_Click"
+                                                    Visibility="Collapsed" Padding="7,3" Margin="0,4,0,0" FontSize="12"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                                <StackPanel x:Name="UserMessageActions" Orientation="Horizontal" HorizontalAlignment="Right"
+                                            Margin="0,3,4,0" Visibility="Collapsed">
+                                    <Button x:Name="CopyUserMessageButton" Click="CopyMessage_Click" ToolTip="Copy message"
+                                            AutomationProperties.Name="Copy message" Padding="4,3" Margin="0,0,4,0" Background="Transparent">
+                                        <Path Data="{StaticResource CopyMessageIcon}" Width="13" Height="13" Stretch="Uniform"
+                                              Stroke="{DynamicResource Muted}" StrokeThickness="1.25" StrokeLineJoin="Round"/>
+                                    </Button>
+                                    <Button x:Name="EditMessageButton" Click="EditMessage_Click" ToolTip="Edit message"
+                                            AutomationProperties.Name="Edit message" IsEnabled="{Binding CanRevise}" Padding="4,3" Background="Transparent">
+                                        <Path Data="M 2,9 L 9,2 Q 10,1 11,2 L 12,3 Q 13,4 12,5 L 5,12 L 1,13 Z M 8,3 L 11,6"
+                                              Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource Muted}" StrokeThickness="1.25" StrokeLineJoin="Round"/>
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding InlineImage}" Value="{x:Null}">
+                                    <Setter TargetName="InlineImageReply" Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasText}" Value="False">
+                                    <Setter TargetName="MessageContent" Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsEmptyReply}" Value="True">
+                                    <Setter TargetName="SenderLabel" Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ShowEmptyRetry}" Value="True">
+                                    <Setter TargetName="EmptyReplyRetry" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsUser}" Value="True">
+                                    <Setter TargetName="MessageSurface" Property="HorizontalAlignment" Value="Right"/>
+                                    <Setter TargetName="MessageSurface" Property="MaxWidth" Value="580"/>
+                                    <Setter TargetName="MessageSurface" Property="Background" Value="{DynamicResource Panel}"/>
+                                    <Setter TargetName="MessageSurface" Property="Padding" Value="13,9"/>
+                                    <Setter TargetName="SenderLabel" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="MessageContent" Property="ContentTemplate" Value="{StaticResource UserMessageText}"/>
+                                    <Setter TargetName="UserMessageActions" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsCompletedReply}" Value="True">
+                                    <Setter TargetName="ForkReplyButton" Property="Visibility" Value="Visible"/>
+                                    <Setter TargetName="CopyReplyButton" Property="Visibility" Value="Visible"/>
+                                    <Setter TargetName="SpeakReplyButton" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsTemporary}" Value="True">
+                                    <Setter TargetName="ForkReplyButton" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="SpeakReplyButton" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="EditMessageButton" Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsChatImage}" Value="True">
+                                    <Setter TargetName="SenderLabel" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="SpeakReplyButton" Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasGeneratedMedia}" Value="True">
+                                    <Setter TargetName="OpenGeneratedMediaButton" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasProjectResult}" Value="True">
+                                    <Setter TargetName="ResearchResultButton" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding CanSaveProjectNote}" Value="True">
+                                    <Setter TargetName="SaveProjectNoteButton" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Border Grid.Row="1" x:Name="ErrorCard" Visibility="Collapsed" Background="{DynamicResource Panel}"
+                        BorderBrush="#94634F" BorderThickness="3,0,0,0" CornerRadius="12" Padding="12,9" Margin="0,6,0,0">
+                    <DockPanel>
+                        <Button x:Name="RetryButton" DockPanel.Dock="Right" Content="Retry" Click="Retry_Click"
+                                Visibility="Collapsed" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource WarningText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   AutomationProperties.LiveSetting="Assertive"/>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <Border x:Name="ComposerSurface" Grid.Row="2" Margin="22,0,22,17" Padding="10,8"
+                    SizeChanged="ComposerSurface_SizeChanged"
+                    Background="{DynamicResource Panel}" BorderThickness="1.5" CornerRadius="22">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="{DynamicResource BlueOutline}"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <DockPanel x:Name="ComposerVideoAttachment" Visibility="Collapsed" Margin="6,0,4,4">
+                        <Button x:Name="SendComposerVideoButton" DockPanel.Dock="Right" Style="{StaticResource ComposerPill}"
+                                Content="Send" Click="SendComposerVideo_Click"/>
+                        <Button x:Name="RemoveComposerVideoButton" DockPanel.Dock="Right" Style="{StaticResource ComposerPill}"
+                                Content="×" Margin="5,0" ToolTip="Remove attachment"
+                                AutomationProperties.Name="Remove attachment" Click="RemoveComposerVideo_Click"/>
+                        <TextBlock x:Name="ComposerVideoName" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
+                    <Grid>
+                        <AdornerDecorator>
+                        <local:EmojiTextBox x:Name="Composer" local:TypingAssist.IsTarget="True" Background="Transparent" Foreground="{DynamicResource Text}"
+                                 EmojiBackground="{DynamicResource Panel}"
+                                 BorderThickness="0" CaretBrush="{DynamicResource Accent}" FontSize="15"
+                                 AcceptsReturn="True" MinHeight="56" MaxHeight="170" TextWrapping="Wrap"
+                                 Padding="6,7" VerticalScrollBarVisibility="Auto" PreviewKeyDown="Composer_KeyDown"
+                                 TextChanged="Composer_TextChanged" AutomationProperties.Name="Message"
+                                 AllowDrop="True" PreviewDragOver="ComposerFile_DragOver" PreviewDrop="ComposerFile_Drop">
+                            <TextBox.ContextMenu>
+                                <ContextMenu Style="{StaticResource ChatContextMenu}">
+                                    <MenuItem Header="_Emoji" InputGestureText="Win + ." Click="ComposerEmoji_Click"/>
+                                    <Separator Style="{StaticResource ChatMenuDivider}"/>
+                                    <MenuItem Header="_Undo" Command="ApplicationCommands.Undo"/>
+                                    <MenuItem Header="_Redo" Command="ApplicationCommands.Redo"/>
+                                    <Separator Style="{StaticResource ChatMenuDivider}"/>
+                                    <MenuItem Header="Cu_t" Command="ApplicationCommands.Cut"/>
+                                    <MenuItem Header="_Copy" Command="ApplicationCommands.Copy"/>
+                                    <MenuItem Header="_Paste" Command="ApplicationCommands.Paste"/>
+                                    <MenuItem Header="_Delete" Command="ApplicationCommands.Delete" InputGestureText="Delete"/>
+                                    <MenuItem Header="Select _all" Command="ApplicationCommands.SelectAll"/>
+                                </ContextMenu>
+                            </TextBox.ContextMenu>
+                        </local:EmojiTextBox>
+                        </AdornerDecorator>
+                        <TextBlock x:Name="ComposerCue" Text="Message Arc Chat" Margin="6,7,0,0" FontSize="15"
+                                   VerticalAlignment="Top" Foreground="{DynamicResource Muted}" IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=Composer}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                    <DockPanel LastChildFill="True" Margin="0,4,0,0">
+                        <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                            <Button x:Name="ModelPickerButton" Style="{StaticResource ComposerPill}" Click="ModelPicker_Click"
+                                    Margin="0,0,10,0" AutomationProperties.Name="Choose local model">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="ModelPickerLabel" Text="Choose model" MaxWidth="174"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <Path Data="M 0,0 L 4,4 8,0" Stroke="{DynamicResource Text}" StrokeThickness="1.25"
+                                          VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Popup x:Name="ModelMenu" PlacementTarget="{Binding ElementName=ModelPickerButton}"
+                                   Placement="Custom" StaysOpen="False" AllowsTransparency="True"
+                                   Opened="ModelMenu_Opened">
+                                <Border Width="336" Padding="11" CornerRadius="16" Background="{DynamicResource Sidebar}"
+                                        BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                                        KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="Window_KeyDown">
+                                    <Grid>
+                                    <StackPanel x:Name="ModelSelectionCard">
+                                        <TextBlock Text="Filter models" Foreground="{DynamicResource Muted}" Margin="0,0,0,5"/>
+                                        <TextBox x:Name="ModelSearch" Padding="8,6" Background="{DynamicResource Panel}"
+                                                 Foreground="{DynamicResource Text}" BorderBrush="{DynamicResource Line}"
+                                                 TextChanged="ModelSearch_TextChanged" PreviewKeyDown="ModelSearch_KeyDown"
+                                                 AutomationProperties.Name="Filter models"/>
+                                        <TextBlock x:Name="ModelEmpty" Foreground="{DynamicResource Muted}" Margin="3,12,0,8"/>
+                                        <ListBox x:Name="ModelChoices" MaxHeight="242" Background="Transparent" BorderThickness="0"
+                                                 Foreground="{DynamicResource Text}" Margin="0,6,0,8"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                 PreviewKeyDown="ModelChoices_KeyDown" AutomationProperties.Name="Local models">
+                                            <ListBox.ItemContainerStyle>
+                                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource RoundedListBoxItem}">
+                                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                    <Setter Property="Padding" Value="0"/>
+                                                    <Setter Property="Margin" Value="0,2"/>
+                                                </Style>
+                                            </ListBox.ItemContainerStyle>
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Tag="{Binding Path}" Click="ModelChoice_Click" ToolTip="{Binding Path}"
+                                                            HorizontalContentAlignment="Stretch" Padding="7,6">
+                                                        <DockPanel Width="275">
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Marker}"
+                                                                       Foreground="{DynamicResource Accent}" Margin="10,0,0,0"/>
+                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                        </DockPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <DockPanel LastChildFill="False">
+                                            <Button x:Name="OpenReasoningCardButton" DockPanel.Dock="Right" Click="OpenReasoningCard_Click"
+                                                    ToolTip="Reasoning effort" AutomationProperties.Name="Reasoning effort">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Width="11" Height="13" Margin="0,0,6,0" Stretch="Uniform"
+                                                          Data="M 8,0 L 1,8 L 6,8 L 4,15 L 12,5 L 7,5 Z"
+                                                          Stroke="{DynamicResource Accent}" StrokeThickness="1.35" StrokeLineJoin="Round"/>
+                                                    <TextBlock Text="Reasoning"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <Button x:Name="ChooseModelButton" Content="Add GGUF…" Click="ChooseModel_Click" Margin="0,0,8,0"/>
+                                            <Button x:Name="OpenModelLibraryButton" Content="Model Library" Click="ModelLibrary_Click"/>
+                                        </DockPanel>
+                                    </StackPanel>
+                                    <StackPanel x:Name="ReasoningCard" Visibility="Collapsed" Margin="3,2">
+                                        <DockPanel Margin="0,0,0,10">
+                                            <Button x:Name="ReasoningBackButton" DockPanel.Dock="Left" Content="‹ Models"
+                                                    Click="ReasoningBack_Click" Margin="0,0,9,0" AutomationProperties.Name="Back to models"/>
+                                            <TextBlock Text="Reasoning effort" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <TextBlock x:Name="ReasoningModelLabel" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                        <StackPanel x:Name="ReasoningControls" Margin="0,7,0,0">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="Reset" Click="ResetReasoning_Click"
+                                                        AutomationProperties.Name="Reset reasoning to Balanced"/>
+                                                <TextBlock x:Name="ReasoningLevelLabel" Foreground="{DynamicResource Accent}"
+                                                           FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                           AutomationProperties.LiveSetting="Polite"/>
+                                            </DockPanel>
+                                            <Slider x:Name="ReasoningSlider" Minimum="0" Maximum="5" Value="2" TickFrequency="1"
+                                                    SmallChange="1" LargeChange="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
+                                                    Height="32" Margin="0,7,0,0" ValueChanged="ReasoningSlider_ValueChanged"
+                                                    AutomationProperties.Name="Reasoning level" AutomationProperties.LabeledBy="{Binding ElementName=ReasoningLevelLabel}">
+                                                <Slider.Template>
+                                                    <ControlTemplate TargetType="Slider">
+                                                        <Grid>
+                                                            <Border Background="{DynamicResource Line}" Height="6" CornerRadius="3" Margin="8,0"/>
+                                                            <Track x:Name="PART_Track" VerticalAlignment="Center">
+                                                                <Track.DecreaseRepeatButton>
+                                                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                                                        <RepeatButton.Template>
+                                                                            <ControlTemplate TargetType="RepeatButton">
+                                                                                <Border Height="6" Background="{DynamicResource Accent}" CornerRadius="3"/>
+                                                                            </ControlTemplate>
+                                                                        </RepeatButton.Template>
+                                                                    </RepeatButton>
+                                                                </Track.DecreaseRepeatButton>
+                                                                <Track.Thumb>
+                                                                    <Thumb Width="18" Height="18">
+                                                                        <Thumb.Template>
+                                                                            <ControlTemplate TargetType="Thumb">
+                                                                                <Border Background="{DynamicResource Text}" BorderBrush="{DynamicResource Accent}"
+                                                                                        BorderThickness="2" CornerRadius="6"/>
+                                                                            </ControlTemplate>
+                                                                        </Thumb.Template>
+                                                                    </Thumb>
+                                                                </Track.Thumb>
+                                                                <Track.IncreaseRepeatButton>
+                                                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                                                        <RepeatButton.Template>
+                                                                            <ControlTemplate TargetType="RepeatButton">
+                                                                                <Border Height="18" Background="Transparent"/>
+                                                                            </ControlTemplate>
+                                                                        </RepeatButton.Template>
+                                                                    </RepeatButton>
+                                                                </Track.IncreaseRepeatButton>
+                                                            </Track>
+                                                            <TickBar Height="4" VerticalAlignment="Bottom" Placement="Bottom"
+                                                                     Minimum="0" Maximum="5" TickFrequency="1" ReservedSpace="18"
+                                                                     Fill="{DynamicResource Muted}" IsHitTestVisible="False"/>
+                                                        </Grid>
+                                                    </ControlTemplate>
+                                                </Slider.Template>
+                                            </Slider>
+                                            <DockPanel Margin="0,5,0,0">
+                                                <TextBlock DockPanel.Dock="Right" Text="More reasoning" Foreground="{DynamicResource Muted}"/>
+                                                <TextBlock Text="Faster replies" Foreground="{DynamicResource Muted}"/>
+                                            </DockPanel>
+                                        </StackPanel>
+                                        <TextBlock x:Name="ReasoningStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                                                   AutomationProperties.LiveSetting="Polite"/>
+                                    </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </Popup>
+                            <Button x:Name="DictateButton" Style="{StaticResource ComposerPill}" Padding="6,5" Margin="0,0,4,0"
+                                    Click="Dictate_Click" ToolTip="Dictate (Ctrl+Shift+D)" AutomationProperties.Name="Dictate">
+                                <Grid Width="14" Height="14">
+                                    <Path x:Name="DictateIcon" Data="M 6,2 L 6,7 A 2,2 0 0 0 10,7 L 10,2 A 2,2 0 0 0 6,2 M 4,7 A 4,4 0 0 0 12,7 M 8,11 L 8,14"
+                                          Stretch="Uniform" Stroke="{DynamicResource Text}" StrokeThickness="1.45" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    <Rectangle x:Name="DictateStopIcon" Width="8" Height="8" Fill="{DynamicResource Text}" RadiusX="1" RadiusY="1" Visibility="Collapsed"/>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="VoiceChatButton" Style="{StaticResource ComposerPill}" Padding="6,5"
+                                    Click="VoiceChat_Click" ToolTip="Start voice chat" AutomationProperties.Name="Start voice chat">
+                                <Grid Width="14" Height="14">
+                                    <Path x:Name="VoiceChatIcon" Data="M 2,6 L 2,10 M 6,3 L 6,13 M 10,5 L 10,11 M 14,2 L 14,14"
+                                          Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    <Rectangle x:Name="VoiceChatStopIcon" Width="8" Height="8" Fill="{DynamicResource Accent}" RadiusX="1" RadiusY="1" Visibility="Collapsed"/>
+                                </Grid>
+                            </Button>
+                        </WrapPanel>
+                        <StackPanel VerticalAlignment="Bottom">
+                            <TextBlock x:Name="ContextMeter" Foreground="{DynamicResource Muted}" FontSize="11" Margin="5,0,8,3"
+                                       TextTrimming="CharacterEllipsis" ToolTip="Input tokens for the next message"/>
+                            <DockPanel>
+                                <Button x:Name="ComposerFilesButton" Style="{StaticResource ComposerPill}" Width="29" Padding="0" Margin="0,0,4,0"
+                                        ToolTip="Files and chat tools" AutomationProperties.Name="Files and chat tools"
+                                        Click="OpenComposerMenu_Click">
+                                    <Path Data="M 7,10 L 12,5 C 14,3 17,5 15,7 L 8,14 C 5,17 1,13 4,10 L 11,3"
+                                          Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource Text}"
+                                          StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    <Button.ContextMenu>
+                                        <ContextMenu Style="{StaticResource ChatContextMenu}">
+                                            <MenuItem Header="Browse files…" Click="BrowseChatFiles_Click"/>
+                                            <MenuItem Header="Browse a folder…" Click="BrowseChatFolder_Click"/>
+                                            <Separator Style="{StaticResource ChatMenuDivider}"/>
+                                            <MenuItem x:Name="ChooseSkillMenuItem" Header="Choose skill…" Click="ChooseSkill_Click"/>
+                                            <MenuItem x:Name="ProjectToolsMenuItem" Header="Project tools…" Click="ProjectTools_Click"/>
+                                            <MenuItem Header="Calculator…" Click="OpenCalculator_Click"/>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
+                                <Button x:Name="MediaMenuButton" Style="{StaticResource ComposerPill}" Width="29" Padding="0"
+                                        Click="OpenComposerMenu_Click" Margin="0,0,4,0"
+                                        ToolTip="Music and media files" AutomationProperties.Name="Media files">
+                                    <Path Data="M 8,12 L 8,2 C 11,2 11,6 14,6 M 8,12 C 8,13.7 6.5,15 4.5,15 C 2.8,15 2,14.2 2,13 C 2,11.5 3.7,10.5 5.5,10.5 C 6.7,10.5 8,11 8,12 Z"
+                                          Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource Text}"
+                                          StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    <Button.ContextMenu>
+                                        <ContextMenu Style="{StaticResource ChatContextMenu}">
+                                            <MenuItem Header="Music" Click="MusicMedia_Click"/>
+                                            <MenuItem Header="Voice and audio" Click="VoiceMedia_Click"/>
+                                            <MenuItem Header="Images, video and capture" Click="VisionMedia_Click"/>
+                                            <MenuItem Header="Generate images or video" Click="GenerateMedia_Click"/>
+                                            <MenuItem Header="Writing" Click="Writing_Click"/>
+                                            <MenuItem Header="Office" Click="OfficeMedia_Click"/>
+                                            <MenuItem Header="Subtitles" Click="SubtitleMedia_Click"/>
+                                            <MenuItem Header="Convert" Click="ConvertMedia_Click"/>
+                                            <MenuItem Header="GGUF" Click="GgufMedia_Click"/>
+                                            <MenuItem Header="Assets" Click="AssetsMedia_Click"/>
+                                            <Separator Style="{StaticResource ChatMenuDivider}"/>
+                                            <MenuItem Header="Browse media files…" Click="BrowseMediaFiles_Click"/>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
+                                <TextBlock x:Name="ChatStatus" Foreground="{DynamicResource Muted}"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="2,0,8,0"
+                                           AutomationProperties.LiveSetting="Polite"/>
+                            </DockPanel>
+                            <ProgressBar x:Name="ComposerJobProgress" Height="3" Maximum="100" Margin="0,4,0,0"
+                                         IsIndeterminate="True" Visibility="Collapsed" AutomationProperties.Name="Chat generation progress"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <WrapPanel x:Name="ComposerVoiceRow" Visibility="Collapsed" Margin="4,6,0,0">
+                        <TextBlock x:Name="ComposerVoiceStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                                   VerticalAlignment="Center" Margin="0,0,6,0" AutomationProperties.LiveSetting="Polite"/>
+                        <Button x:Name="VoiceMuteButton" Style="{StaticResource ComposerPill}" Content="Mute" Click="MuteVoice_Click" Margin="0,0,4,0"/>
+                        <Button x:Name="VoiceInterruptButton" Style="{StaticResource ComposerPill}" Content="Talk now" Click="InterruptVoice_Click"/>
+                    </WrapPanel>
+                    <RichTextBox x:Name="ComposerFormattingPreview" Visibility="Collapsed" MaxHeight="95"
+                                 IsReadOnly="True" Background="Transparent" Foreground="{DynamicResource Text}" BorderThickness="0"
+                                 VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Formatted draft preview"/>
+                    <WrapPanel x:Name="ActiveFollowUpActions" Visibility="Collapsed" Margin="4,7,0,0">
+                        <Button x:Name="PreferredFollowUpButton" Content="Queue" Click="PreferredFollowUp_Click" Margin="0,0,6,0"/>
+                        <Button x:Name="AlternateFollowUpButton" Content="Steer" Click="AlternateFollowUp_Click"/>
+                    </WrapPanel>
+                    <StackPanel x:Name="PendingFollowUpPanel" Visibility="Collapsed" Margin="4,7,0,0">
+                        <TextBlock Text="Queued follow-ups" Foreground="{DynamicResource Muted}"/>
+                        <ListBox x:Name="FollowUpQueueList" AutomationProperties.Name="Queued follow-ups" MaxHeight="75"
+                                 DisplayMemberPath="Summary"/>
+                        <WrapPanel Margin="0,4,0,0">
+                            <Button Content="Edit in composer" Click="EditQueuedFollowUp_Click" Margin="0,0,6,0"/>
+                            <Button Content="Remove" Click="RemoveQueuedFollowUp_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border x:Name="WorkspacePane" Grid.Column="1" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed"
+                    Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0"
+                    AutomationProperties.Name="Tab workspace">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="6,6,6,4">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="3,0,0,0"
+                                    Height="28" VerticalAlignment="Top">
+                            <Button x:Name="NewWorkspaceTabButton" Width="24" Padding="0" Content="+" Margin="0,0,3,0"
+                                    ToolTip="New tab (Ctrl+T)" AutomationProperties.Name="New tab" Click="NewWorkspaceTab_Click"/>
+                            <Button x:Name="WorkspaceFullViewButton" Width="24" Padding="0"
+                                    ToolTip="Full view (Ctrl+Shift+F)" AutomationProperties.Name="Full view" Click="WorkspaceFullView_Click">
+                                <Path Data="M 2,6 V 2 H 6 M 9,13 H 13 V 9" Width="13" Height="13" Stretch="Uniform"
+                                      Stroke="{DynamicResource Text}" StrokeThickness="1.3"/>
+                            </Button>
+                        </StackPanel>
+                        <ListBox x:Name="WorkspaceTabs" AutomationProperties.Name="Workspace tabs"
+                                 Background="Transparent" BorderThickness="0" MinHeight="30" SelectionChanged="WorkspaceTabs_SelectionChanged"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource RoundedListBoxItem}">
+                                    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="TabFrame" Padding="7,2,3,2" BorderThickness="1"
+                                                        CornerRadius="16" MinHeight="28" Margin="0,0,3,0"
+                                                        MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                        BorderBrush="Transparent" Background="Transparent">
+                                                    <DockPanel>
+                                                        <Button x:Name="WorkspaceTabCloseButton" DockPanel.Dock="Right"
+                                                                Width="20" Height="20" Padding="0" Margin="4,0,0,0"
+                                                                VerticalAlignment="Center" Background="Transparent" BorderBrush="Transparent"
+                                                                ToolTip="Close tab" Click="WorkspaceCloseTab_Click"
+                                                                AutomationProperties.Name="{Binding Content.Text, RelativeSource={RelativeSource TemplatedParent}, StringFormat='Close {0}'}">
+                                                            <Path Data="M 1,1 L 8,8 M 8,1 L 1,8" Width="9" Height="9"
+                                                                  Stretch="Uniform" Stroke="{DynamicResource Muted}" StrokeThickness="1.2"/>
+                                                        </Button>
+                                                        <ContentPresenter VerticalAlignment="Center"/>
+                                                    </DockPanel>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                                                        <Setter TargetName="TabFrame" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                                        <Setter TargetName="TabFrame" Property="Background" Value="{DynamicResource SelectedPanel}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                    </DockPanel>
+                    <Grid x:Name="WorkspacePages">
+                    <Border x:Name="ContextInspector" Visibility="Collapsed" AutomationProperties.Name="Context inspector">
+                    <DockPanel Margin="12,8,12,14">
+                    <Button x:Name="ApplyContextButton" DockPanel.Dock="Bottom" Content="Apply"
+                            HorizontalAlignment="Right" Margin="0,8,0,0" Padding="9,4" Click="ApplyContext_Click"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="ContextEditor">
+                            <TextBlock x:Name="ContextScope" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Text="Choose what the model receives with your next message." Margin="0,4,0,12"
+                                       FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                            <StackPanel x:Name="ProjectContext" Visibility="Collapsed">
+                                <CheckBox x:Name="UseInstructions" Foreground="{DynamicResource Text}">
+                                    <TextBlock Text="Project instructions" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <TextBlock x:Name="InstructionsText" TextWrapping="Wrap" Margin="18,3,0,9" Foreground="{DynamicResource Muted}"/>
+                                <CheckBox x:Name="UseSummary" Foreground="{DynamicResource Text}">
+                                    <TextBlock Text="Project summary" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Margin="18,3,0,9" Foreground="{DynamicResource Muted}"/>
+                                <CheckBox x:Name="UseMemory" Foreground="{DynamicResource Text}">
+                                    <TextBlock Text="Reviewed project memory" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <TextBlock x:Name="MemoryText" TextWrapping="Wrap" Margin="18,3,0,12" Foreground="{DynamicResource Muted}"/>
+                            </StackPanel>
+                            <TextBlock Text="Current branch" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <TextBlock x:Name="EmptyContextHistory" Text="Your first message starts the context for this chat."
+                                       Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                            <ItemsControl x:Name="ContextMessages">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding Included, Mode=TwoWay}" Foreground="{DynamicResource Text}"
+                                                  Margin="0,0,0,7">
+                                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                    </DockPanel>
+                    </Border>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+        <Grid x:Name="ProfileView" Grid.Column="1" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Padding="26,16" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                <TextBlock Text="Profile" FontSize="22" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1"/>
+            </Border>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="26,20,26,32" MaxWidth="560">
+                    <Border Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                            CornerRadius="18" Padding="16" Margin="0,0,0,14">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Left" Width="74" Height="74" Margin="0,0,16,0" AutomationProperties.Name="Profile photo">
+                                <Ellipse Fill="{DynamicResource SelectedPanel}" Stroke="{DynamicResource Line}"/>
+                                <Path x:Name="ProfileDefaultPhoto" Width="31" Height="31" Stretch="Uniform"
+                                      Stroke="{DynamicResource Accent}" StrokeThickness="1.5"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="M 6,5 A 3,3 0 1 1 12,5 A 3,3 0 1 1 6,5 M 2,16 C 2,9 16,9 16,16"/>
+                                <Ellipse x:Name="ProfileDisplayPhoto" Margin="1" Visibility="Collapsed"/>
+                            </Grid>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Profile photo" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                <WrapPanel>
+                                    <Button x:Name="ChangeProfilePhotoButton" Content="Change photo…" Click="ChangeProfilePhoto_Click"/>
+                                    <Button x:Name="ResetProfilePhotoButton" Content="Use default" Click="ResetProfilePhoto_Click"
+                                            Margin="6,0,0,0" Visibility="Collapsed"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="18" Padding="16">
+                        <StackPanel>
+                            <Label x:Name="ProfileNameLabel" Content="First/Last Name" Target="{Binding ElementName=ProfileNameInput}"
+                                   Foreground="{DynamicResource Text}" Padding="0,0,0,6"/>
+                            <TextBox x:Name="ProfileNameInput" MaxLength="64" Padding="10,7" VerticalContentAlignment="Center"
+                                     AutomationProperties.LabeledBy="{Binding ElementName=ProfileNameLabel}"/>
+                            <Label x:Name="ProfileUsernameLabel" Content="Username" Target="{Binding ElementName=ProfileUsernameInput}"
+                                   ToolTip="{Binding ToolTip, ElementName=ProfileUsernameInput}"
+                                   Foreground="{DynamicResource Text}" Margin="0,12,0,0" Padding="0,0,0,6"/>
+                            <TextBox x:Name="ProfileUsernameInput" MaxLength="48" Padding="10,7" VerticalContentAlignment="Center"
+                                     ToolTip="chat uses this name"
+                                     AutomationProperties.LabeledBy="{Binding ElementName=ProfileUsernameLabel}"/>
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                    <Label x:Name="ProfileBirthDateLabel" Content="Birth date" Target="{Binding ElementName=ProfileBirthDatePicker}"
+                                           Foreground="{DynamicResource Text}" Padding="0,0,0,6"/>
+                                    <DatePicker x:Name="ProfileBirthDatePicker" Style="{StaticResource ProfileDatePicker}"
+                                                SelectedDateChanged="ProfileBirthDate_Changed" DateValidationError="ProfileBirthDate_Invalid"
+                                                AutomationProperties.LabeledBy="{Binding ElementName=ProfileBirthDateLabel}"/>
+                                    <DockPanel x:Name="SavedBirthDateRow" Visibility="Collapsed">
+                                        <Button x:Name="ChangeBirthDateButton" DockPanel.Dock="Right" Content="Change date" Padding="8,6"
+                                                Click="ChangeBirthDate_Click" Margin="5,0,0,0"/>
+                                        <TextBox x:Name="ProfileBirthDateMask" Text="******" IsReadOnly="True" IsTabStop="False"
+                                                 VerticalContentAlignment="Center" AutomationProperties.Name="Saved birth date, hidden"/>
+                                    </DockPanel>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Age range" Margin="0,0,0,6"/>
+                                    <Border CornerRadius="15" Background="{DynamicResource SelectedPanel}" Padding="11,8">
+                                        <TextBlock x:Name="ProfileAgeStatus" Text="Not set" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    <Button x:Name="SaveProfileButton" Content="Save" Click="SaveProfile_Click" HorizontalAlignment="Left" Margin="0,14,0,0"/>
+                    <TextBlock x:Name="ProfileStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                               Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        <Grid x:Name="BrowserSettingsView" Grid.Column="1" Visibility="Collapsed" Background="{DynamicResource Page}">
+            <web:WebView2 x:Name="ExtensionProfileView" Width="1" Height="1" Visibility="Hidden"
+                          Focusable="False" IsHitTestVisible="False"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="24,20" MaxWidth="670" HorizontalAlignment="Stretch">
+                    <TextBlock Text="Browser" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                    <CheckBox x:Name="BrowserSearchPredictionsOption" Content="DuckDuckGo search predictions" Click="BrowserAccess_Click"/>
+                    <TextBlock Text="Send partial web queries to DuckDuckGo as you type in the browser search fields."
+                               TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="16,3,0,12"/>
+                    <CheckBox x:Name="AllowModelBrowserOption" Content="Let the model use the in-app browser" Click="BrowserAccess_Click"/>
+                    <CheckBox x:Name="UseBrowserSiteToolsOption" Content="Use site tools by default" Click="BrowserAccess_Click"
+                              Margin="0,5,0,0"/>
+                    <TextBlock Text="Include visible text from the active browser tab when you send a chat message."
+                               TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="16,3,0,8"/>
+                    <CheckBox x:Name="BrowserDevToolsOption" Content="Developer tools (CDP)" Click="BrowserAccess_Click"
+                              ToolTip="Open DevTools in a browser tab to inspect and debug the page."/>
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button x:Name="BrowserDownloadsButton" Content="Open downloads folder" Click="BrowserDownloads_Click" Margin="0,0,8,5"/>
+                    </WrapPanel>
+                    <TextBlock Text="Clear browsing data" FontWeight="SemiBold" Margin="0,9,0,4"/>
+                    <WrapPanel>
+                        <CheckBox x:Name="ClearBrowserHistoryOption" Content="History" IsChecked="True" Margin="0,0,12,0"/>
+                        <CheckBox x:Name="ClearBrowserCacheOption" Content="Cache" IsChecked="True" Margin="0,0,12,0"/>
+                        <CheckBox x:Name="ClearBrowserCookiesOption" Content="Cookies" IsChecked="True"/>
+                    </WrapPanel>
+                    <Button x:Name="ClearBrowserDataButton" Content="Clear selected data…" Click="ClearBrowserData_Click"
+                            HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                    <TextBlock x:Name="BrowserDataStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite" Margin="0,4,0,0"/>
+                    <TextBlock Text="Browser extensions" FontSize="17" FontWeight="SemiBold" Margin="0,18,0,8"/>
+                    <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                            CornerRadius="16" Padding="14" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="DuckDuckGo Search &amp; Tracker Protection" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="DuckDuckGoExtensionStatus" Foreground="{DynamicResource Muted}" Margin="0,4,0,8"/>
+                            <WrapPanel>
+                                <Button x:Name="DuckDuckGoExtensionAction" Content="Install" Tag="duckduckgo" IsEnabled="False"
+                                        Click="ExtensionAction_Click" Margin="0,0,8,0"/>
+                                <Button x:Name="DuckDuckGoExtensionRemove" Content="Remove" Tag="duckduckgo" Visibility="Collapsed"
+                                        Click="ExtensionRemove_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                            CornerRadius="16" Padding="14">
+                        <StackPanel>
+                            <TextBlock Text="uBlock Origin Lite" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="UBlockExtensionStatus" Foreground="{DynamicResource Muted}" Margin="0,4,0,8"/>
+                            <WrapPanel>
+                                <Button x:Name="UBlockExtensionAction" Content="Install" Tag="ubol" IsEnabled="False"
+                                        Click="ExtensionAction_Click" Margin="0,0,8,0"/>
+                                <Button x:Name="UBlockExtensionRemove" Content="Remove" Tag="ubol" Visibility="Collapsed"
+                                        Click="ExtensionRemove_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="ExtensionOperationStatus" Foreground="{DynamicResource Muted}"
+                               TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        <Grid x:Name="ChatSettingsView" Grid.Column="1" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Padding="26,16" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                <TextBlock Text="Chat" FontSize="22" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1"/>
+            </Border>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="26,12,26,4">
+                    <TextBlock Text="Personalization" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <CheckBox x:Name="ChatMemoryOption" Content="Enable chat memory" Click="ChatPersonalization_Click"
+                              ToolTip="Save useful preferences and background from completed chats and use them in future replies."/>
+                    <CheckBox x:Name="ChatToolMemoryOption" Content="Allow memories from tool-assisted chats" Click="ChatPersonalization_Click"
+                              ToolTip="Allow learning in chats that used project tools, research sources, or browser excerpts."/>
+                    <CheckBox x:Name="ChatWritingStyleOption" Content="Reference my writing style" Click="ChatPersonalization_Click"
+                              ToolTip="Learn from your own messages and use that style when drafting on your behalf."/>
+                    <WrapPanel Margin="0,6,0,0">
+                        <Button x:Name="ManageChatMemoryButton" Content="Manage memory summary…" Click="ManageChatMemory_Click" Margin="0,0,8,6"/>
+                        <Button x:Name="DeleteChatMemoriesButton" Content="Delete chat memories…" Click="DeleteChatMemories_Click" Margin="0,0,0,6"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="ChatPersonalizationStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock Text="Data backup" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,6"/>
+                    <TextBlock Text="Back up chats, projects, settings, and files stored in Arcanum’s data folder."
+                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <WrapPanel>
+                        <Button x:Name="ExportDataButton" Content="Export Data…" Click="ExportData_Click" Margin="0,0,8,6"/>
+                        <Button x:Name="ImportDataButton" Content="Import Data…" Click="ImportData_Click" Margin="0,0,0,6"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="DataBackupStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock Text="Reply style" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,8"/>
+                    <UniformGrid Columns="3" Margin="0,0,-8,0">
+                        <RadioButton x:Name="EmojiOffChoice" Content="Off" GroupName="ReplyStyle"
+                                     Style="{StaticResource RuntimeChoice}" IsChecked="True" Margin="0,0,8,0"
+                                     ToolTip="Use the model’s default emoji behavior." Checked="ReplyStyle_Checked"/>
+                        <RadioButton x:Name="EmojiOccasionalChoice" Content="Occasional" GroupName="ReplyStyle"
+                                     Style="{StaticResource RuntimeChoice}" Margin="0,0,8,0"
+                                     ToolTip="An emoji when it adds tone." Checked="ReplyStyle_Checked"/>
+                        <RadioButton x:Name="EmojiExpressiveChoice" Content="Expressive" GroupName="ReplyStyle"
+                                     Style="{StaticResource RuntimeChoice}" Margin="0,0,8,0"
+                                     ToolTip="A wider range of expressions when the conversation calls for it."
+                                     Checked="ReplyStyle_Checked"/>
+                    </UniformGrid>
+                    <Border Background="{DynamicResource Panel}" Padding="14,9" CornerRadius="16" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Preview" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
+                            <local:ReplyText x:Name="ReplyStylePreview" FontSize="15" BorderThickness="0" Padding="0"
+                                             Background="Transparent" Foreground="{DynamicResource Text}" Focusable="False"
+                                             HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                                             ContentText="That worked. Nice job sticking with it."/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="ReplyStyleStatus" Foreground="{DynamicResource Muted}" Margin="0,9,0,0"
+                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock Text="Sidebar display" FontSize="16" FontWeight="SemiBold" Margin="0,16,0,5"/>
+                    <CheckBox x:Name="SidebarInfoOption" Content="Show sidebar display" Click="SidebarInfoOption_Click"/>
+                    <StackPanel Margin="16,4,0,0">
+                        <CheckBox x:Name="SidebarDateOption" Content="Date" Click="SidebarInfoOption_Click"/>
+                        <CheckBox x:Name="SidebarTimeOption" Content="Time" Click="SidebarInfoOption_Click"/>
+                        <CheckBox x:Name="SidebarWeatherOption" Content="Weather" Click="SidebarInfoOption_Click"/>
+                        <StackPanel x:Name="WeatherSetup" Visibility="Collapsed" Margin="0,6,0,0" MaxWidth="380" HorizontalAlignment="Left">
+                            <Label x:Name="WeatherSearchLabel" Content="City or postal code" Foreground="{DynamicResource Text}"
+                                   Target="{Binding ElementName=WeatherSearchInput}" Padding="0,0,0,4"/>
+                            <DockPanel>
+                                <Button x:Name="WeatherSearchButton" DockPanel.Dock="Right" Content="Search" Click="WeatherSearch_Click" Margin="6,0,0,0"/>
+                                <TextBox x:Name="WeatherSearchInput" MaxLength="100" MinWidth="155" VerticalContentAlignment="Center"/>
+                            </DockPanel>
+                            <DockPanel x:Name="WeatherLocationPicker" Visibility="Collapsed" Margin="0,5,0,0">
+                                <Button x:Name="UseWeatherLocationButton" DockPanel.Dock="Right" Content="Use location"
+                                        Click="WeatherLocation_Click" Margin="6,0,0,0"/>
+                                <ComboBox x:Name="WeatherLocationResults" DisplayMemberPath="Label"
+                                          AutomationProperties.Name="Matching weather locations"/>
+                            </DockPanel>
+                            <TextBlock x:Name="WeatherSearchStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock x:Name="WeatherSelectedLocation" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            <CheckBox x:Name="SidebarFahrenheitOption" Content="Use Fahrenheit" Click="SidebarInfoOption_Click" Margin="0,4,0,0"/>
+                            <TextBlock Text="Weather by Open-Meteo · Locations by GeoNames" Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock x:Name="SidebarInfoStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <CheckBox x:Name="HappyBirthdayOption" Content="Happy birthday" Margin="0,12,0,0"
+                              Click="HappyBirthday_Click" ToolTipService.ShowOnDisabled="True"
+                              ToolTip="Suggestion to the model for a birthday wish. Wish not guaranteed."/>
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,7">
+                        <TextBlock Text="Gesture skin tone" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding SelectedItem.Name, ElementName=GestureTonePicker}"
+                                   Margin="10,0,0,0" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <ListBox x:Name="GestureTonePicker" HorizontalAlignment="Left" Padding="0" Background="Transparent"
+                             BorderThickness="0" SelectionChanged="GestureTone_Changed"
+                             AutomationProperties.Name="Preferred gesture skin tone">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource RoundedListBoxItem}">
+                                <Setter Property="Width" Value="44"/>
+                                <Setter Property="MinHeight" Value="36"/>
+                                <Setter Property="Margin" Value="0,0,6,0"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                                <Setter Property="ToolTip" Value="{Binding Name}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="ToneFrame" CornerRadius="14" BorderThickness="1"
+                                                    Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="ToneFrame" Property="Background" Value="{DynamicResource SelectedPanel}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="ToneFrame" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <local:ReplyText ContentText="{Binding Glyph}" Background="Transparent" BorderThickness="0"
+                                                 Padding="0" IsHitTestVisible="False" Focusable="False"
+                                                 HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="Emoji preview" FontSize="16" FontWeight="SemiBold" Margin="0,16,0,7"/>
+                    <local:ReplyText x:Name="EmojiExamples" BorderThickness="0" Background="Transparent" Padding="0"
+                                     Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                                     AutomationProperties.Name="Emojis at chat size"/>
+                    <local:ReplyText x:Name="EmojiPalettePreview" ContentText="{x:Static local:ReplyText.PalettePreview}"
+                                     BorderThickness="0" Background="Transparent" Foreground="{DynamicResource Text}"
+                                     Padding="0" Margin="0,3,0,0" Focusable="False" HorizontalScrollBarVisibility="Disabled"
+                                     VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Custom glossy faces"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        <ContentControl x:Name="ModelLibraryPanel" Grid.Column="1" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        <ContentControl x:Name="DeveloperPanel" Grid.Column="1" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        <ContentControl x:Name="PluginsPanel" Grid.Column="1" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        <ContentControl x:Name="SkillsPanel" Grid.Column="1" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        <ContentControl x:Name="PermissionsPanel" Grid.Column="1" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        <ContentControl x:Name="DiagnosticsPanel" Grid.Column="1" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        <ScrollViewer x:Name="DevicesSettingsView" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="26,24">
+                <TextBlock Text="Devices" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                <StackPanel x:Name="DeviceSettingsHost"/>
+            </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer x:Name="GeneralSettingsView" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer.Resources>
+                <Style TargetType="CheckBox" BasedOn="{StaticResource RoundedCheckBox}">
+                    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                </Style>
+            </ScrollViewer.Resources>
+            <StackPanel Margin="26,20" MaxWidth="700">
+                <TextBlock Text="General" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                <TextBlock Text="Startup" FontWeight="SemiBold"/>
+                <CheckBox x:Name="StartNewChatOption" Content="Start with a new chat" Margin="0,6,0,0"
+                          Checked="DesktopOption_Changed" Unchecked="DesktopOption_Changed"/>
+                <CheckBox x:Name="RememberWindowOption" Content="Remember window size and position" Margin="0,6,0,0"
+                          Checked="DesktopOption_Changed" Unchecked="DesktopOption_Changed"/>
+                <CheckBox x:Name="StartupRegistrationOption" Content="Launch Arcanum at Windows sign-in" Margin="0,6,0,0"
+                          Checked="StartupRegistration_Changed" Unchecked="StartupRegistration_Changed"/>
+                <Button Content="Open Windows Startup Apps" Click="OpenStartupApps_Click" HorizontalAlignment="Left" Margin="0,8,0,14"/>
+                <TextBlock Text="Window and desktop" FontWeight="SemiBold"/>
+                <TextBlock Text="Confirm before closing" Margin="0,6,0,4"/>
+                <ComboBox x:Name="CloseConfirmationOption" HorizontalAlignment="Left" Width="246"
+                          AutomationProperties.Name="Confirm before closing" SelectionChanged="DesktopChoice_Changed">
+                    <ComboBoxItem Content="When Ctrl+W closes the window"/>
+                    <ComboBoxItem Content="Always"/>
+                    <ComboBoxItem Content="Never"/>
+                </ComboBox>
+                <CheckBox x:Name="TrayOption" Content="Minimize to the notification area" Margin="0,8,0,0"
+                          Checked="DesktopOption_Changed" Unchecked="DesktopOption_Changed"/>
+                <TextBlock Text="Quick Chat shortcut" Margin="0,8,0,4"/>
+                <ComboBox x:Name="QuickChatOption" HorizontalAlignment="Left" Width="230"
+                          AutomationProperties.Name="Quick Chat shortcut" SelectionChanged="DesktopChoice_Changed">
+                    <ComboBoxItem Content="Off"/>
+                    <ComboBoxItem Content="Ctrl+Alt+L"/>
+                    <ComboBoxItem Content="Ctrl+Shift+Alt+L"/>
+                </ComboBox>
+                <CheckBox x:Name="ExpandedContentOption" Content="Open new workspace content in full view" Margin="0,8,0,15"
+                          Checked="DesktopOption_Changed" Unchecked="DesktopOption_Changed"/>
+                <TextBlock Text="Files and terminal" FontWeight="SemiBold"/>
+                <TextBlock Text="Default opener for local files" Margin="0,6,0,4"/>
+                <ComboBox x:Name="FileOpenerOption" HorizontalAlignment="Left" Width="216" AutomationProperties.Name="Default file opener"
+                          SelectionChanged="DesktopChoice_Changed">
+                    <ComboBoxItem Content="Arcanum preview"/>
+                    <ComboBoxItem Content="Windows default app"/>
+                </ComboBox>
+                <TextBlock Text="Standalone chat files" Margin="0,8,0,4"/>
+                <TextBlock x:Name="StandaloneFilesLocation" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                <WrapPanel Margin="0,5,0,9">
+                    <Button Content="Choose folder…" Click="ChooseStandaloneFolder_Click" Margin="0,0,6,0"/>
+                    <Button Content="Use app folder" Click="ResetStandaloneFolder_Click"/>
+                </WrapPanel>
+                <TextBlock Text="Terminal shell" Margin="0,0,0,4"/>
+                <ComboBox x:Name="TerminalShellOption" HorizontalAlignment="Left" Width="216" AutomationProperties.Name="Terminal shell"
+                          SelectionChanged="DesktopChoice_Changed">
+                    <ComboBoxItem Content="PowerShell"/>
+                    <ComboBoxItem Content="Command Prompt"/>
+                </ComboBox>
+                <WrapPanel Margin="0,10,0,0">
+                    <Button Content="Open chat terminal" Click="OpenChatTerminal_Click" Margin="0,0,6,0"/>
+                    <Button Content="Open external terminal" Click="OpenExternalChatTerminal_Click" Margin="0,0,6,0"/>
+                    <Button Content="Open source licenses" Click="OpenLicenses_Click"/>
+                </WrapPanel>
+                <TextBlock Text="Inactive chats" FontWeight="SemiBold" Margin="0,14,0,4"/>
+                <WrapPanel>
+                    <ComboBox x:Name="ArchiveAgeOption" Width="180" AutomationProperties.Name="Automatically archive inactive chats"
+                              SelectionChanged="DesktopChoice_Changed">
+                        <ComboBoxItem Content="Never archive automatically"/>
+                        <ComboBoxItem Content="After 30 days"/>
+                        <ComboBoxItem Content="After 90 days"/>
+                        <ComboBoxItem Content="After 180 days"/>
+                    </ComboBox>
+                    <Button Content="Preview and restore…" Click="ManageArchive_Click" Margin="8,0,0,0"/>
+                </WrapPanel>
+                <TextBlock x:Name="GeneralSettingsStatus" Foreground="{DynamicResource Muted}" Margin="0,10,0,0"
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer x:Name="ComposerSettingsView" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer.Resources>
+                <Style TargetType="CheckBox" BasedOn="{StaticResource RoundedCheckBox}">
+                    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                </Style>
+            </ScrollViewer.Resources>
+            <StackPanel Margin="26,20" MaxWidth="700">
+                <TextBlock Text="Composer" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                <CheckBox x:Name="PlainComposerOption" Content="Plain text composer" Margin="0,0,0,10"
+                          Checked="DesktopOption_Changed" Unchecked="DesktopOption_Changed"/>
+                <CheckBox x:Name="TypingAssistOption" Content="Typing suggestions and autocorrect" Margin="0,0,0,4"
+                          Checked="DesktopOption_Changed" Unchecked="DesktopOption_Changed"/>
+                <TextBlock Text="Right-click a word in the main composer or browser for spelling suggestions. In other composers, use Tab or click to accept a suggestion."
+                           Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                <CheckBox x:Name="ContextMeterOption" Content="Show context usage" Margin="0,0,0,12"
+                          Checked="DesktopOption_Changed" Unchecked="DesktopOption_Changed"/>
+                <TextBlock Text="Send message shortcut" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <ComboBox x:Name="SendShortcutOption" HorizontalAlignment="Left" Width="185" AutomationProperties.Name="Send message shortcut"
+                          SelectionChanged="DesktopChoice_Changed">
+                    <ComboBoxItem Content="Enter"/>
+                    <ComboBoxItem Content="Ctrl+Enter"/>
+                </ComboBox>
+                <TextBlock Text="Preferred follow-up action" FontWeight="SemiBold" Margin="0,14,0,4"/>
+                <ComboBox x:Name="FollowUpOption" HorizontalAlignment="Left" Width="185" AutomationProperties.Name="Preferred follow-up action"
+                          SelectionChanged="DesktopChoice_Changed">
+                    <ComboBoxItem Content="Queue"/>
+                    <ComboBoxItem Content="Steer"/>
+                </ComboBox>
+                <TextBlock x:Name="ComposerSettingsStatus" Foreground="{DynamicResource Muted}" Margin="0,10,0,0"
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                <StackPanel>
+                    <TextBlock Text="Spoken replies" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,4"/>
+                    <TextBlock Text="Used by Read aloud and voice chat." Foreground="{DynamicResource Muted}" Margin="0,0,0,10"/>
+                    <TextBlock Text="Workspace" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="ComposerVoiceWorkspace" Width="185" HorizontalAlignment="Left" Margin="0,0,0,10"
+                              AutomationProperties.Name="Voice workspace" SelectionChanged="ComposerVoiceWorkspace_Changed">
+                        <ComboBoxItem Content="Arc Chat"/>
+                        <ComboBoxItem Content="Arc Code"/>
+                        <ComboBoxItem Content="Arc Work"/>
+                    </ComboBox>
+                    <TextBlock Text="Voice" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="ComposerVoiceChoice" MinWidth="185" MaxWidth="440" HorizontalAlignment="Left"
+                              AutomationProperties.Name="Spoken reply voice" DisplayMemberPath="Label"
+                              SelectionChanged="ComposerSpeechSetting_Changed"/>
+                    <WrapPanel Margin="0,12,0,0">
+                        <StackPanel Margin="0,0,14,8">
+                            <TextBlock Text="Speech speed" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="ComposerSpeechSpeed" Width="185" AutomationProperties.Name="Speech speed"
+                                      DisplayMemberPath="Label" SelectedValuePath="Value"
+                                      SelectionChanged="ComposerSpeechSetting_Changed"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock Text="Voice pitch" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="ComposerSpeechPitch" Width="185" AutomationProperties.Name="Voice pitch"
+                                      ToolTip="Pitch adjustment depends on the installed voice."
+                                      DisplayMemberPath="Label" SelectedValuePath="Value"
+                                      SelectionChanged="ComposerSpeechSetting_Changed"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <Button x:Name="ComposerVoicePreview" Content="Preview voice" HorizontalAlignment="Left"
+                            Margin="0,4,0,0" Click="ComposerVoicePreview_Click"/>
+                    <TextBlock x:Name="ComposerVoicePreviewStatus" Foreground="{DynamicResource Muted}" Margin="0,5,0,0"
+                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock x:Name="ComposerSpeechSettingsStatus" Foreground="{DynamicResource Muted}"
+                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+        <Grid x:Name="ReasoningSettingsView" Grid.Column="1" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Padding="26,16" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                <TextBlock Text="Reasoning" FontSize="22" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1"/>
+            </Border>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="26,22" MaxWidth="700" HorizontalAlignment="Stretch">
+                    <TextBlock Text="Bonsai-27B Q1_0 on Vulkan, using the same 10 prompts and two seeds at every level."
+                               TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <TextBlock Text="Five were arithmetic word problems. The other five covered calendar counting, copying a code, logical deduction, ranking, and picking a number that met two conditions. Each prompt ran twice at every level."
+                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10">
+                        <Grid x:Name="ReasoningBenchmarkTable" AutomationProperties.Name="Reasoning benchmark results">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="2*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="1" Grid.ColumnSpan="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"/>
+                            <Border Grid.Row="2" Grid.ColumnSpan="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"/>
+                            <Border Grid.Row="3" Grid.ColumnSpan="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"/>
+                            <Border Grid.Row="4" Grid.ColumnSpan="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"/>
+                            <Border Grid.Row="5" Grid.ColumnSpan="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"/>
+                            <Border Grid.Row="6" Grid.ColumnSpan="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"/>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Level" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Bottom" Margin="12,9"/>
+                            <TextBlock Grid.Row="0" Grid.Column="1" Text="Right answers" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Bottom" Margin="12,9"/>
+                            <TextBlock Grid.Row="0" Grid.Column="2" Text="Median time to first viable text" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Bottom" Margin="12,9"/>
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Fast" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="11/20" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="1.88 s" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Light" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="20/20" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="2" Grid.Column="2" Text="4.71 s" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Balanced" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="20/20" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="3" Grid.Column="2" Text="7.81 s" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Deep" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="20/20" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="4" Grid.Column="2" Text="7.82 s" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Extended" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="5" Grid.Column="1" Text="20/20" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="5" Grid.Column="2" Text="8.04 s" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="6" Grid.Column="0" Text="Maximum" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="6" Grid.Column="1" Text="20/20" VerticalAlignment="Center" Margin="12,9"/>
+                            <TextBlock Grid.Row="6" Grid.Column="2" Text="8.21 s" VerticalAlignment="Center" Margin="12,9"/>
+                        </Grid>
+                    </Border>
+                    <TextBlock Text="Timing measures the wait from submission to the first visible answer text. Right answers include correct responses with extra wording."
+                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,12,0,8"/>
+                    <TextBlock Text="Results can vary slightly between runs. Different prompts, models, and hardware can change accuracy and response times."
+                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        <Grid x:Name="RuntimeView" Grid.Column="1" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Padding="26,16" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                <TextBlock Text="Runtime" FontSize="22" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1"/>
+            </Border>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="26,22">
+                    <TextBlock Text="GGUF backend" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,11"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <RadioButton x:Name="AutoBackendChoice" GroupName="GgufBackend" Style="{StaticResource RuntimeChoice}"
+                                     IsChecked="True" Checked="RuntimeBackend_Checked" AutomationProperties.Name="Auto">
+                            <StackPanel>
+                                <TextBlock Text="Auto" FontWeight="SemiBold"/>
+                                <TextBlock Text="Vulkan, then CPU" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="VulkanBackendChoice" Grid.Column="2" GroupName="GgufBackend" Style="{StaticResource RuntimeChoice}"
+                                     Checked="RuntimeBackend_Checked" AutomationProperties.Name="Vulkan">
+                            <StackPanel>
+                                <TextBlock Text="Vulkan" FontWeight="SemiBold"/>
+                                <TextBlock Text="GPU" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="CpuBackendChoice" Grid.Column="4" GroupName="GgufBackend"
+                                     Style="{StaticResource RuntimeChoice}" Checked="RuntimeBackend_Checked" AutomationProperties.Name="CPU">
+                            <StackPanel>
+                                <TextBlock Text="CPU" FontWeight="SemiBold"/>
+                                <TextBlock Text="Processor only" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </RadioButton>
+                    </Grid>
+                    <TextBlock Text="Vulkan GPU" FontWeight="SemiBold" Margin="0,14,0,5"/>
+                    <ComboBox x:Name="VulkanDeviceChoice" MinWidth="185" MaxWidth="450" HorizontalAlignment="Left"
+                              AutomationProperties.Name="Vulkan GPU" DisplayMemberPath="Label" SelectionChanged="VulkanDevice_Changed"/>
+                    <TextBlock x:Name="HardwareRecommendation" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"
+                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock x:Name="RuntimeStatus" Foreground="{DynamicResource Muted}" Margin="0,13,0,0" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock Text="Performance profile" FontWeight="SemiBold" Margin="0,14,0,5"/>
+                    <ComboBox x:Name="PerformanceProfileOption" Width="185" HorizontalAlignment="Left"
+                              AutomationProperties.Name="Performance profile" SelectionChanged="DesktopChoice_Changed">
+                        <ComboBoxItem Content="Balanced"/>
+                        <ComboBoxItem Content="Resource Saver"/>
+                        <ComboBoxItem Content="Performance"/>
+                    </ComboBox>
+                    <TextBlock Text="CPU threads" FontWeight="SemiBold" Margin="0,12,0,5"/>
+                    <ComboBox x:Name="CpuThreadsChoice" MinWidth="185" HorizontalAlignment="Left"
+                              AutomationProperties.Name="CPU threads" SelectionChanged="CpuThreads_Changed"/>
+                    <TextBlock Text="Engine startup log level" FontWeight="SemiBold" Margin="0,12,0,5"/>
+                    <ComboBox x:Name="EngineLogOption" Width="185" HorizontalAlignment="Left"
+                              AutomationProperties.Name="Engine startup log level" SelectionChanged="DesktopChoice_Changed">
+                        <ComboBoxItem Content="Info"/>
+                        <ComboBoxItem Content="Warning"/>
+                        <ComboBoxItem Content="Debug"/>
+                    </ComboBox>
+                    <TextBlock x:Name="WorkerDefaultsStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    <TextBlock Text="Runtime updates" FontSize="16" FontWeight="SemiBold" Margin="0,16,0,6"/>
+                    <WrapPanel>
+                        <Button x:Name="CheckRuntimeUpdateButton" Content="Check for updates" Click="CheckRuntimeUpdate_Click" Margin="0,0,8,4"/>
+                        <Button x:Name="DownloadRuntimeUpdateButton" Content="Download and install" Click="DownloadRuntimeUpdate_Click"
+                                Visibility="Collapsed" Margin="0,0,8,4"/>
+                        <Button x:Name="CancelRuntimeUpdateButton" Content="Cancel update" Click="CancelRuntimeUpdate_Click"
+                                Visibility="Collapsed" Margin="0,0,8,4"/>
+                    </WrapPanel>
+                    <WrapPanel Margin="0,4,0,0">
+                        <CheckBox x:Name="RuntimeAutoUpdateOption" Content="Automatically check and install"
+                                  Foreground="{DynamicResource Text}" Click="RuntimeUpdateSettings_Changed" VerticalAlignment="Center" Margin="0,0,12,5"/>
+                        <ComboBox x:Name="RuntimeUpdateFrequencyOption" Width="125" AutomationProperties.Name="Runtime update frequency"
+                                  SelectionChanged="RuntimeUpdateSettings_Changed" Margin="0,0,0,5">
+                            <ComboBoxItem Content="Weekly"/>
+                            <ComboBoxItem Content="Monthly"/>
+                        </ComboBox>
+                    </WrapPanel>
+                    <TextBlock Text="Checks the selected backend while Arcanum is open."
+                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    <TextBlock x:Name="RuntimeUpdateStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"
+                               AutomationProperties.LiveSetting="Polite"/>
+                    <WrapPanel Margin="0,14,0,0">
+                        <Button x:Name="RuntimePacksButton" Content="Installed runtime packs" Click="RuntimePacks_Click" Margin="0,0,8,4"/>
+                        <Button x:Name="OpenRuntimeDiagnosticsButton" Content="Diagnostics" Click="Diagnostics_Click" Margin="0,0,8,4"/>
+                        <Button x:Name="UnloadLocalModelButton" Content="Unload model" Click="UnloadLocalModel_Click" Margin="0,0,0,4"/>
+                    </WrapPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Window>

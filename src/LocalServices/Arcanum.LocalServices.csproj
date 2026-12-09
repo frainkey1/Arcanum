@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="PluginDiscoveryPicks.json" />
+    <EmbeddedResource Include="OneClickPlugins.json" />
+    <EmbeddedResource Include="BundledSkills/*.md" LogicalName="Arcanum.BundledSkills.%(Filename).md" />
+    <InternalsVisibleTo Include="Arcanum.Checks" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Core/Arcanum.Core.csproj" />
+    <ProjectReference Include="../ToolHost/Arcanum.ToolHost.csproj" />
+    <PackageReference Include="LanguageDetection.Ai" Version="1.1.0" />
+    <PackageReference Include="SoundTouch.Net" Version="2.3.2" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+  </ItemGroup>
+</Project>

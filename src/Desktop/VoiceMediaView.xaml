@@ -1,0 +1,37 @@
+<UserControl x:Class="Arcanum.Desktop.VoiceMediaView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource Text}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="18,14,18,18" MaxWidth="740" HorizontalAlignment="Stretch">
+            <TextBlock Text="Voice" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,11"/>
+            <CheckBox x:Name="ConversationMode" Content="Voice conversation" Foreground="{DynamicResource Text}" Margin="0,0,0,8"
+                      ToolTip="Record a question to send it after a pause and hear the reply."
+                      Checked="ConversationMode_Changed" Unchecked="ConversationMode_Changed"/>
+            <WrapPanel>
+                <Button x:Name="RecordButton" Content="Record" Click="Record_Click" Margin="0,0,7,7"/>
+                <Button x:Name="PushToTalkButton" Content="Hold to talk" Margin="0,0,7,7"
+                        ToolTip="Hold the mouse button or Space while speaking, then release to transcribe."
+                        PreviewMouseLeftButtonDown="PushToTalk_Down" PreviewMouseLeftButtonUp="PushToTalk_Up"
+                        PreviewKeyDown="PushToTalk_KeyDown" PreviewKeyUp="PushToTalk_KeyUp"
+                        LostMouseCapture="PushToTalk_Release" LostKeyboardFocus="PushToTalk_Release"/>
+                <Button x:Name="OpenButton" Content="Transcribe audio file…" Click="Open_Click" Margin="0,0,7,7"/>
+                <Button x:Name="StopButton" Content="Stop" Click="Stop_Click" Margin="0,0,7,7"/>
+            </WrapPanel>
+            <TextBlock x:Name="VoiceStatus" Text="Microphone off" Foreground="{DynamicResource Muted}"
+                       TextWrapping="Wrap" Margin="0,2,0,12" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock Text="Transcript" FontWeight="SemiBold" Margin="0,0,0,5"/>
+            <TextBox x:Name="Transcript" AutomationProperties.Name="Editable timestamped transcript"
+                     TextChanged="Transcript_Changed" MinHeight="144" MaxHeight="340" AcceptsReturn="True"
+                     TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,9"
+                     Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}"
+                     BorderBrush="{DynamicResource Line}" CaretBrush="{DynamicResource Accent}" Padding="7"/>
+            <WrapPanel>
+                <Button x:Name="InsertButton" Content="Add to chat draft" Click="Insert_Click" Margin="0,0,7,7"/>
+                <Button x:Name="AskButton" Content="Send and read reply" Click="Ask_Click" Margin="0,0,7,7"/>
+                <Button x:Name="PlayButton" Content="Read transcript" Click="Play_Click" Margin="0,0,7,7"/>
+            </WrapPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

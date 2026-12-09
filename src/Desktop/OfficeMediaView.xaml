@@ -1,0 +1,54 @@
+<UserControl x:Class="Arcanum.Desktop.OfficeMediaView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource Text}">
+    <UserControl.Resources>
+        <Style TargetType="TextBox" BasedOn="{StaticResource RoundedTextBox}">
+            <Setter Property="Background" Value="{DynamicResource Panel}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Accent}"/>
+            <Setter Property="Padding" Value="6,4"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="14,12,14,16" MaxWidth="700">
+            <TextBlock Text="Office" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,12"/>
+            <StackPanel x:Name="Fields">
+                <TextBlock Text="File type" FontWeight="SemiBold"/>
+                <ComboBox x:Name="OfficeFormat" SelectedIndex="0" SelectionChanged="Format_Changed"
+                          AutomationProperties.Name="Office file type" Margin="0,4,0,10">
+                    <ComboBoxItem Content="PowerPoint presentation"/>
+                    <ComboBoxItem Content="Excel workbook"/>
+                </ComboBox>
+                <TextBlock Text="Title" FontWeight="SemiBold"/>
+                <TextBox x:Name="OfficeTitle" AutomationProperties.Name="Office file title" MaxLength="120" Margin="0,4,0,10"/>
+                <TextBlock Text="Instructions" FontWeight="SemiBold"/>
+                <TextBox x:Name="OfficeBrief" AutomationProperties.Name="Office instructions" Margin="0,4,0,9"
+                         TextWrapping="Wrap" AcceptsReturn="True" MaxLength="10000" MinHeight="76" MaxHeight="170"
+                         VerticalScrollBarVisibility="Auto"/>
+                <WrapPanel>
+                    <Button x:Name="GenerateOffice" Content="Generate draft" Click="Generate_Click" Margin="0,0,6,6"/>
+                    <Button x:Name="ImportTable" Content="Open CSV…" Click="Import_Click" Visibility="Collapsed" Margin="0,0,6,6"/>
+                </WrapPanel>
+                <StackPanel x:Name="PreviewPanel" Visibility="Collapsed" Margin="0,6,0,0">
+                    <TextBlock x:Name="PreviewHeading" Text="Draft preview" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <TextBox x:Name="OfficePreview" AutomationProperties.Name="Office draft preview" IsReadOnly="True"
+                             TextWrapping="Wrap" MinHeight="98" MaxHeight="225" VerticalScrollBarVisibility="Auto"/>
+                    <StackPanel x:Name="WorkbookOptions" Visibility="Collapsed" Margin="0,8,0,0">
+                        <CheckBox x:Name="OfficeTotals" Content="Add totals for numeric columns" IsChecked="True"
+                                  Foreground="{DynamicResource Text}" Margin="0,0,0,5"/>
+                        <CheckBox x:Name="OfficeChart" Content="Add a chart for the first numeric column" IsChecked="True"
+                                  Foreground="{DynamicResource Text}"/>
+                    </StackPanel>
+                    <Button x:Name="SaveOffice" Content="Save PowerPoint…" Click="Save_Click" HorizontalAlignment="Left" Margin="0,10,0,5"/>
+                </StackPanel>
+            </StackPanel>
+            <Button x:Name="StopOffice" Content="Stop" Click="Stop_Click" IsEnabled="False" HorizontalAlignment="Left" Margin="0,0,0,5"/>
+            <ProgressBar x:Name="OfficeJobProgress" Height="3" Maximum="100" Margin="0,2,0,5"
+                         IsIndeterminate="True" Visibility="Collapsed" AutomationProperties.Name="Job progress"/>
+            <TextBlock x:Name="OfficeStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

@@ -1,0 +1,50 @@
+<UserControl x:Class="Arcanum.Desktop.AssetMediaView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource Text}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="14,12,14,16" MaxWidth="700">
+            <TextBlock Text="Assets" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <StackPanel x:Name="AssetFields">
+                <TextBlock Text="Asset type" FontWeight="SemiBold"/>
+                <ComboBox x:Name="AssetType" SelectedIndex="0" SelectionChanged="Type_Changed"
+                          AutomationProperties.Name="Game asset type" Margin="0,4,0,8">
+                    <ComboBoxItem Content="2D sprite"/>
+                    <ComboBoxItem Content="2D icon"/>
+                    <ComboBoxItem Content="Texture"/>
+                    <ComboBoxItem Content="Concept art"/>
+                    <ComboBoxItem Content="3D blockout"/>
+                </ComboBox>
+                <TextBlock x:Name="AssetHint" Text="Generates a 1024 × 1024 PNG using the local image pack."
+                           Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <TextBlock Text="Description" FontWeight="SemiBold"/>
+                <TextBox x:Name="AssetDescription" AutomationProperties.Name="Asset description" MaxLength="1500"
+                         MinHeight="83" MaxHeight="180" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}"
+                         BorderBrush="{DynamicResource Line}" Padding="6" Margin="0,4,0,8"/>
+                <Button Content="Generate asset" Click="Generate_Click" HorizontalAlignment="Left" Margin="0,0,0,6"/>
+            </StackPanel>
+            <Button x:Name="StopAsset" Content="Stop" Click="Stop_Click" HorizontalAlignment="Left" IsEnabled="False" Margin="0,0,0,6"/>
+            <ProgressBar x:Name="AssetJobProgress" Height="3" Maximum="100" Margin="0,2,0,5"
+                         IsIndeterminate="True" Visibility="Collapsed" AutomationProperties.Name="Job progress"/>
+            <TextBlock x:Name="AssetStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" Margin="0,0,0,6"/>
+            <Image x:Name="AssetImage" Visibility="Collapsed" Stretch="Uniform" MaxHeight="340"/>
+            <StackPanel x:Name="AssetMeshPanel" Visibility="Collapsed">
+                <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6">
+                    <Viewport3D x:Name="AssetViewport" Height="208">
+                        <Viewport3D.Camera>
+                            <PerspectiveCamera x:Name="AssetCamera" FieldOfView="38"/>
+                        </Viewport3D.Camera>
+                        <ModelVisual3D x:Name="AssetScene"/>
+                    </Viewport3D>
+                </Border>
+                <Slider x:Name="AssetOrbit" Minimum="0" Maximum="360" Value="35" ValueChanged="Orbit_Changed"
+                        AutomationProperties.Name="Rotate blockout preview" Margin="0,7,0,0"/>
+            </StackPanel>
+            <Button x:Name="ExportAsset" Content="Export…" Click="Export_Click" HorizontalAlignment="Left"
+                    Visibility="Collapsed" Margin="0,7,0,0"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

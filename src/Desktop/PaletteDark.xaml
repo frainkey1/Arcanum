@@ -1,0 +1,22 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Page" Color="#0C0C0C"/>
+    <SolidColorBrush x:Key="Sidebar" Color="#171717"/>
+    <SolidColorBrush x:Key="Panel" Color="#222222"/>
+    <SolidColorBrush x:Key="SelectedPanel" Color="#202B3A"/>
+    <SolidColorBrush x:Key="Line" Color="#383838"/>
+    <SolidColorBrush x:Key="BlueOutline" Color="#3B82F6"/>
+    <SolidColorBrush x:Key="Text" Color="#D5D5D5"/>
+    <SolidColorBrush x:Key="Muted" Color="#A8A8A8"/>
+    <SolidColorBrush x:Key="Accent" Color="#72AAFF"/>
+    <SolidColorBrush x:Key="BlueActionFill" Color="#1D62D6"/>
+    <SolidColorBrush x:Key="DisabledBlueFill" Color="#424A56"/>
+    <SolidColorBrush x:Key="ActionText" Color="#F5F7FA"/>
+    <SolidColorBrush x:Key="WarningText" Color="#FFD8C3"/>
+    <SolidColorBrush x:Key="DangerText" Color="#FFC3D0"/>
+    <SolidColorBrush x:Key="ChatAcrylicTint" Color="#E80C0C0C"/>
+    <SolidColorBrush x:Key="SidebarAcrylicTint" Color="#D91B1B1B"/>
+    <SolidColorBrush x:Key="RailAcrylicTint" Color="#99090909"/>
+    <SolidColorBrush x:Key="HeaderAcrylicTint" Color="#66141414"/>
+    <SolidColorBrush x:Key="WorkspaceStartTint" Color="#66222222"/>
+</ResourceDictionary>

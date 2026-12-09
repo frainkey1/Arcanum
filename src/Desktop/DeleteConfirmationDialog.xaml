@@ -1,0 +1,24 @@
+<Window x:Class="Arcanum.Desktop.DeleteConfirmationDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Arcanum.Desktop"
+        Width="390" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}"
+        FontFamily="Segoe UI" FontSize="14"
+        FocusManager.FocusedElement="{Binding ElementName=CancelButton}">
+    <Border x:Name="DialogContent" Background="{DynamicResource Panel}"
+            BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="22,18,22,20">
+        <StackPanel>
+            <ScrollViewer MaxHeight="328" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <local:EmojiLabel x:Name="ConfirmationMessage" TextWrapping="Wrap" LineHeight="22"/>
+            </ScrollViewer>
+            <StackPanel Margin="0,22,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="CancelButton" Content="Cancel" MinWidth="82" Margin="0,0,8,0"
+                        IsDefault="True" IsCancel="True" Click="Cancel_Click"/>
+                <Button x:Name="DeleteButton" MinWidth="105"
+                        Background="#702B45" Foreground="{DynamicResource ActionText}" BorderBrush="#CE6982" Click="Confirm_Click"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

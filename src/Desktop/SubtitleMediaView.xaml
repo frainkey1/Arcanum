@@ -1,0 +1,79 @@
+<UserControl x:Class="Arcanum.Desktop.SubtitleMediaView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource Text}">
+    <UserControl.Resources>
+        <Style TargetType="TextBox" BasedOn="{StaticResource RoundedTextBox}">
+            <Setter Property="Background" Value="{DynamicResource Panel}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Accent}"/>
+            <Setter Property="Padding" Value="6,4"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="14,12,14,16" MaxWidth="780">
+            <TextBlock Text="Subtitles" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <StackPanel x:Name="Fields">
+                <WrapPanel>
+                    <Button Content="Open media…" Click="Open_Click" Margin="0,0,6,6"/>
+                    <Button Content="Import SRT…" Click="Import_Click" Margin="0,0,6,6"/>
+                    <Button x:Name="TranscribeButton" Content="Transcribe audio" Click="Transcribe_Click" Margin="0,0,6,6" IsEnabled="False"/>
+                </WrapPanel>
+                <TextBlock x:Name="SourceName" Text="No media selected" Foreground="{DynamicResource Muted}"
+                           TextTrimming="CharacterEllipsis" Margin="0,0,0,9"/>
+                <DockPanel x:Name="TrackRow" Visibility="Collapsed" Margin="0,0,0,9">
+                    <Button Content="Extract" Click="Extract_Click" DockPanel.Dock="Right" Margin="6,0,0,0"/>
+                    <ComboBox x:Name="TrackPicker" AutomationProperties.Name="Embedded subtitle track"/>
+                </DockPanel>
+                <StackPanel x:Name="PreviewPanel" Visibility="Collapsed" Margin="0,0,0,9">
+                    <Grid Height="154" ClipToBounds="True" Background="Black">
+                        <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close"
+                                      MediaOpened="Player_Opened" MediaFailed="Player_Failed" MediaEnded="Player_Ended"/>
+                        <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="5" Background="#DD111111" Padding="6,3" CornerRadius="6">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=PreviewCaption}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock x:Name="PreviewCaption" TextWrapping="Wrap" TextAlignment="Center" Foreground="White"/>
+                        </Border>
+                    </Grid>
+                    <DockPanel Margin="0,6,0,0">
+                        <Button x:Name="PlayButton" Content="Play" Click="Play_Click" DockPanel.Dock="Left" Margin="0,0,6,0" IsEnabled="False"/>
+                        <TextBlock x:Name="TimeLabel" DockPanel.Dock="Right" Margin="6,0,0,0"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+                        <Slider x:Name="SeekBar" AutomationProperties.Name="Preview position" VerticalAlignment="Center"
+                                IsEnabled="False" ValueChanged="Seek_Changed"/>
+                    </DockPanel>
+                </StackPanel>
+                <TextBlock Text="Captions (SRT)" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <TextBox x:Name="CaptionInput" AutomationProperties.Name="Editable SRT captions" AcceptsReturn="True"
+                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="132" MaxHeight="270"
+                         MaxLength="2000000" TextChanged="CaptionInput_Changed"/>
+                <WrapPanel Margin="0,8,0,0">
+                    <TextBlock Text="Offset (seconds)" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox x:Name="OffsetInput" Text="0" Width="64" MaxLength="16" Margin="0,0,6,6"
+                             AutomationProperties.Name="Caption offset in seconds"/>
+                    <Button Content="Shift timings" Click="Shift_Click" Margin="0,0,6,6"/>
+                </WrapPanel>
+                <WrapPanel Margin="0,3,0,0">
+                    <Button Content="Save SRT…" Click="Save_Click" Margin="0,0,6,6"/>
+                    <Button x:Name="EmbedButton" Content="Embed track…" Click="Embed_Click" Margin="0,0,6,6" IsEnabled="False"/>
+                    <Button x:Name="BurnButton" Content="Burn into video…" Click="Burn_Click" Margin="0,0,6,6" IsEnabled="False"/>
+                </WrapPanel>
+            </StackPanel>
+            <Button x:Name="StopJobButton" Content="Stop" Click="Stop_Click" HorizontalAlignment="Left"
+                    IsEnabled="False" Margin="0,2,0,6"/>
+            <ProgressBar x:Name="SubtitleJobProgress" Height="3" Maximum="100" Margin="0,2,0,5"
+                         IsIndeterminate="True" Visibility="Collapsed" AutomationProperties.Name="Job progress"/>
+            <TextBlock x:Name="SubtitleStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

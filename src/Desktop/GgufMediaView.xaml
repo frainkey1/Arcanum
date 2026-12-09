@@ -1,0 +1,42 @@
+<UserControl x:Class="Arcanum.Desktop.GgufMediaView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource Text}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="14,12,14,16" MaxWidth="640">
+            <TextBlock Text="GGUF" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12"
+                    Margin="0,0,0,12" Tag="Precision" AllowDrop="True" DragOver="File_DragOver" Drop="File_Drop">
+                <StackPanel>
+                    <TextBlock Text="Quantize or dequantize" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <Button x:Name="ChooseModel" Content="Choose GGUF…" HorizontalAlignment="Left" Click="ChooseModel_Click"/>
+                    <TextBlock x:Name="ModelName" Text="Or drop a GGUF here" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Muted}" Margin="0,6,0,10"/>
+                    <TextBlock Text="Output precision" FontWeight="SemiBold"/>
+                    <ComboBox x:Name="Formats" Margin="0,4,0,6" SelectionChanged="Format_Changed"
+                              AutomationProperties.Name="GGUF output precision"/>
+                    <TextBlock x:Name="PrecisionNote" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                    <CheckBox x:Name="AllowRequantize" Content="Allow requantization" Visibility="Collapsed"
+                              Click="Format_Changed" Margin="0,6,0,0"/>
+                    <Button x:Name="SaveModel" Content="Quantize…" IsEnabled="False" HorizontalAlignment="Left"
+                            Click="SaveModel_Click" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12"
+                    Margin="0,0,0,12" Tag="Blob" AllowDrop="True" DragOver="File_DragOver" Drop="File_Drop">
+                <StackPanel>
+                    <TextBlock Text="Ollama blob to GGUF" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <Button x:Name="ChooseBlob" Content="Choose blob…" HorizontalAlignment="Left" Click="ChooseBlob_Click"/>
+                    <TextBlock x:Name="BlobName" Text="Or drop a sha256-… blob here" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Muted}" Margin="0,6,0,8"/>
+                    <Button x:Name="SaveBlob" Content="Export GGUF…" IsEnabled="False" HorizontalAlignment="Left" Click="SaveBlob_Click"/>
+                </StackPanel>
+            </Border>
+            <Button x:Name="Stop" Content="Stop" IsEnabled="False" HorizontalAlignment="Left" Click="Stop_Click"/>
+            <ProgressBar x:Name="JobProgress" Height="3" Margin="0,7,0,5" Visibility="Collapsed"
+                         AutomationProperties.Name="GGUF job progress"/>
+            <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
+                       AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

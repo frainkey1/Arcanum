@@ -1,0 +1,17 @@
+Fluent Emoji 3D
+Artwork copyright (c) Microsoft Corporation, distributed under the MIT license.
+Home: https://github.com/microsoft/fluentui-emoji
+License: Fluent-Emoji-MIT.txt
+
+LocalChat bundles the PNG conversions of the static 3D WebP assets from
+@lobehub/fluent-emoji-3d version 1.1.0. The source archive's SHA-512 integrity
+value from the npm registry is:
+sha512-Wlq2lVStTnr8BDpIJ0pEnTKO4LuDxxqTEhTvRtD1DLRF0me7ogeRQjKoehDHXuVJ2Qaecgl5wRBv60lUAG3h7g==
+
+Source archive:
+https://registry.npmjs.org/@lobehub/fluent-emoji-3d/-/fluent-emoji-3d-1.1.0.tgz
+
+Assets were resized to fit a 64-pixel square and converted to PNG. The package's
+medium-light and medium skin-tone filename mappings were corrected against
+Microsoft's original PNGs. Subdivision flag filenames use the full Unicode
+tag sequence.

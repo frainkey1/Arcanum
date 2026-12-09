@@ -1,0 +1,60 @@
+<UserControl x:Class="Arcanum.Desktop.ProjectToolsView" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style TargetType="TextBox" BasedOn="{StaticResource RoundedTextBox}">
+            <Setter Property="Background" Value="{DynamicResource Panel}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Text}"/>
+            <Setter Property="Padding" Value="6,4"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <Expander x:Name="ProposalForm" Grid.Row="1" Header="New tool proposal" Margin="0,8,0,6" Foreground="{DynamicResource Text}">
+            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="6,3,6,5">
+                    <ComboBox x:Name="Kinds" SelectionChanged="Kind_Changed" DisplayMemberPath="Name" AutomationProperties.Name="Tool action"/>
+                    <TextBlock x:Name="Explanation" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,4"/>
+                    <WrapPanel><Button x:Name="ExecutableButton" Content="Choose executable…" Click="Executable_Click" Margin="0,0,4,4"/>
+                        <Button x:Name="PluginAccessButton" Content="Project plugin access…" Click="PluginAccess_Click" Margin="0,0,4,4"/>
+                        <Button x:Name="DiscoveryButton" Content="Discover plugin tools…" Click="Discover_Click" Margin="0,0,4,4"/></WrapPanel>
+                    <TextBlock x:Name="TargetLabel" Text="Target"/>
+                    <TextBox x:Name="TargetInput" Margin="0,2,0,5" MaxLength="2048" AutomationProperties.Name="Proposal target"/>
+                    <TextBlock x:Name="ExpectedLabel" Text="Original text"/>
+                    <TextBox x:Name="ExpectedInput" Margin="0,2,0,5" AcceptsReturn="True" MinHeight="43" MaxHeight="95" MaxLength="20000"
+                             VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Original text or plugin tool name"/>
+                    <TextBlock x:Name="InputLabel" Text="Input"/>
+                    <TextBox x:Name="ProposalInput" Margin="0,2,0,5" AcceptsReturn="True" MinHeight="43" MaxHeight="95" MaxLength="24000"
+                             VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Proposed input"/>
+                    <Button Content="Queue proposal" Click="Queue_Click" HorizontalAlignment="Left"
+                            ToolTip="Runs immediately with Full access or a matching conversation approval."/>
+                </StackPanel>
+            </ScrollViewer>
+        </Expander>
+        <Grid Grid.Row="2">
+            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="1.4*"/></Grid.RowDefinitions>
+            <ListBox x:Name="Proposals" Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}"
+                     BorderBrush="{DynamicResource Line}" DisplayMemberPath="Label" SelectionChanged="Selection_Changed"
+                     AutomationProperties.Name="Project tool proposals"/>
+            <TextBox x:Name="Details" Grid.Row="1" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Margin="0,5,0,0"
+                     FontFamily="Consolas" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Proposal details and result"/>
+        </Grid>
+        <StackPanel Grid.Row="3" Margin="0,6,0,0">
+            <WrapPanel>
+                <Button x:Name="ApproveOnce" Content="Approve once" Click="Once_Click" Margin="0,0,4,4"/>
+                <Button x:Name="ApproveConversation" Content="Approve this conversation" Click="Conversation_Click" Margin="0,0,4,4"/>
+                <Button x:Name="ApproveProject" Content="Allow for project" Click="Grant_Click" Margin="0,0,4,4"/>
+                <Button x:Name="UseProjectGrant" Content="Run with grant" Click="ExistingGrant_Click" Margin="0,0,4,4"/>
+                <Button x:Name="DenyButton" Content="Deny" Click="Deny_Click" Margin="0,0,4,4"/>
+                <Button x:Name="ReverseButton" Content="Propose reverse edit" Click="Reverse_Click" Margin="0,0,4,4"/>
+                <Button x:Name="StopButton" Content="Stop" Click="Stop_Click" Margin="0,0,4,4"/>
+            </WrapPanel>
+            <TextBlock x:Name="Status" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

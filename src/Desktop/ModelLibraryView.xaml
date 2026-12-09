@@ -1,0 +1,547 @@
+<UserControl x:Class="Arcanum.Desktop.ModelLibraryView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Arcanum.Desktop"
+             Foreground="{DynamicResource Text}">
+    <UserControl.Resources>
+        <Style x:Key="LibraryAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="9,4"/>
+            <Setter Property="Margin" Value="0,0,5,4"/>
+        </Style>
+        <Style x:Key="WorkspaceFileButton" TargetType="Button" BasedOn="{StaticResource LibraryAction}">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <Path Width="16" Height="13" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.5" StrokeLineJoin="Round" Data="M 1,3 H 6 L 8,5 H 15 V 12 H 1 Z"/>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Content" Value="Folder"/>
+        </Style>
+        <Style x:Key="LibraryFilter" TargetType="ComboBox" BasedOn="{StaticResource RoundedComboBox}">
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="MinWidth" Value="80"/>
+            <Setter Property="MinHeight" Value="26"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="SearchCue" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="12,0,6,6"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+        </Style>
+        <Style x:Key="LibraryList" TargetType="ListBox" BasedOn="{StaticResource RoundedListBox}">
+            <Setter Property="Background" Value="{DynamicResource Panel}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource RoundedListBoxItem}">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                        <Setter Property="Padding" Value="10,7"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Row" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" CornerRadius="6"
+                                            Background="Transparent" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Sidebar}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource SelectedPanel}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Tab" Margin="0,0,3,0" Padding="13,7" CornerRadius="8"
+                                Background="{DynamicResource Sidebar}" BorderThickness="1" BorderBrush="{DynamicResource Line}">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource SelectedPanel}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <DockPanel Margin="20,12,20,12">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock Text="Models" FontSize="24" FontWeight="SemiBold"/>
+            <TextBlock x:Name="LibraryStatus" Margin="0,4,0,0" Foreground="{DynamicResource Muted}"
+                       TextWrapping="Wrap" MaxHeight="40" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+        <TabControl x:Name="ModelTabs" SelectionChanged="ModelTabs_Changed" Background="{DynamicResource Page}" BorderBrush="{DynamicResource Line}"
+                    AutomationProperties.Name="Model library views">
+            <TabItem Header="Library">
+                <DockPanel Margin="11">
+                    <ScrollViewer DockPanel.Dock="Top" MaxHeight="154" Margin="0,0,0,3"
+                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,5">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*"/>
+                                    <ColumnDefinition Width="*" MaxWidth="260"/>
+                                </Grid.ColumnDefinitions>
+                                <WrapPanel>
+                                    <Button Style="{StaticResource LibraryAction}" Content="Link GGUF…" Click="Link_Click"/>
+                                    <Button Style="{StaticResource LibraryAction}" Content="Copy GGUF…" Click="Copy_Click"/>
+                                    <Button Style="{StaticResource LibraryAction}" Content="Add Folder…" Click="AddFolder_Click"/>
+                                    <Button Style="{StaticResource LibraryAction}" Content="Rescan" Click="Rescan_Click"/>
+                                </WrapPanel>
+                                <DockPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8,8,0,0">
+                                    <Ellipse x:Name="ModelReadyDot" DockPanel.Dock="Left" Width="5" Height="5"
+                                             Fill="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                             Visibility="Collapsed"/>
+                                    <TextBlock x:Name="ModelStatus" Text="No model selected" FontSize="11"
+                                               Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                               AutomationProperties.LiveSetting="Polite"/>
+                                </DockPanel>
+                            </Grid>
+                            <Expander Header="Model folders" Foreground="{DynamicResource Text}" Margin="0,0,0,4">
+                                <DockPanel Margin="0,3,0,0">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LibraryAction}" Content="Open Folder" Click="OpenRoot_Click"/>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LibraryAction}" Content="Change Managed Folder…" Click="ChangeFolder_Click"/>
+                                    <ComboBox x:Name="Folders" Style="{StaticResource LibraryFilter}" DisplayMemberPath="Label"
+                                              AutomationProperties.Name="Model folders" SelectedValuePath="Path"
+                                              ToolTip="{Binding SelectedValue, RelativeSource={RelativeSource Self}}"/>
+                                </DockPanel>
+                            </Expander>
+                            <WrapPanel>
+                                <Grid>
+                                    <TextBox x:Name="LibrarySearch" Style="{StaticResource AddressPill}" Width="148" Margin="0,0,6,6"
+                                             AutomationProperties.Name="Search local models" TextChanged="LibraryFilter_Changed"/>
+                                    <TextBlock Text="Search local models">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource SearchCue}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=LibrarySearch}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                                <ComboBox x:Name="StateFilter" Style="{StaticResource LibraryFilter}" SelectionChanged="LibraryFilter_Changed"
+                                          AutomationProperties.Name="Filter by validation or loaded state"/>
+                            </WrapPanel>
+                            <Expander Header="More filters and sort" Foreground="{DynamicResource Text}" Margin="0,0,0,2">
+                                <WrapPanel Margin="0,3,0,0">
+                                    <ComboBox x:Name="RoleFilter" Style="{StaticResource LibraryFilter}" SelectionChanged="LibraryFilter_Changed"
+                                              AutomationProperties.Name="Filter by role"/>
+                                    <ComboBox x:Name="QuantizationFilter" Style="{StaticResource LibraryFilter}" SelectionChanged="LibraryFilter_Changed"
+                                              AutomationProperties.Name="Filter by quantization"/>
+                                    <ComboBox x:Name="SizeFilter" Style="{StaticResource LibraryFilter}" SelectionChanged="LibraryFilter_Changed"
+                                              AutomationProperties.Name="Filter by size"/>
+                                    <ComboBox x:Name="ModelSort" Style="{StaticResource LibraryFilter}" SelectionChanged="LibraryFilter_Changed"
+                                              AutomationProperties.Name="Sort local models"/>
+                                </WrapPanel>
+                            </Expander>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,7,0,0">
+                        <TextBlock x:Name="ModelDetail" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                        <WrapPanel Margin="0,6,0,0">
+                            <Button x:Name="UseModel" Style="{StaticResource LibraryAction}" Content="Use in chat" Click="Use_Click" IsEnabled="False"/>
+                            <Button x:Name="RelinkModel" Style="{StaticResource LibraryAction}" Content="Relink…" Click="Relink_Click" IsEnabled="False"/>
+                            <Button x:Name="OpenModel" Style="{StaticResource LibraryAction}" Content="Open folder" Click="OpenModel_Click" IsEnabled="False"/>
+                            <Button x:Name="ForgetModel" Style="{StaticResource LibraryAction}" Content="Remove link" Click="Forget_Click" IsEnabled="False"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <Grid>
+                        <ListBox x:Name="ModelFiles" Style="{StaticResource LibraryList}" AutomationProperties.Name="Local models"
+                                 SelectionChanged="Model_Changed" MouseDoubleClick="Model_DoubleClick" PreviewKeyDown="Models_KeyDown">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Model.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding State}" VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="ModelsEmpty" Margin="12" Foreground="{DynamicResource Muted}" IsHitTestVisible="False" TextWrapping="Wrap"/>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Explore Models">
+                <DockPanel Margin="11">
+                    <ScrollViewer DockPanel.Dock="Top" MaxHeight="128" Margin="0,0,0,3"
+                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <WrapPanel>
+                                <Grid>
+                                    <TextBox x:Name="CatalogSearch" Style="{StaticResource AddressPill}" Width="172" Margin="0,0,6,6"
+                                             AutomationProperties.Name="Search models or paste a model URL" TextChanged="CatalogFilter_Changed"
+                                             KeyDown="HubSearch_KeyDown"/>
+                                    <TextBlock Text="Name or model URL">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource SearchCue}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=CatalogSearch}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                                <Button x:Name="SearchHub" Style="{StaticResource LibraryAction}" Content="Search Hugging Face" Click="SearchHub_Click"/>
+                                <Button x:Name="CatalogOrder" Style="{StaticResource LibraryAction}" MinWidth="106" Content="Popular first"
+                                        ToolTip="Switch to Practical first" Click="CatalogOrder_Click"/>
+                                <Button x:Name="LoadMoreCatalog" Style="{StaticResource LibraryAction}" Content="Load more" Click="LoadMoreCatalog_Click"/>
+                                <Button x:Name="OfflineCatalog" Style="{StaticResource LibraryAction}" Content="Offline catalog" Click="OfflineCatalog_Click"/>
+                                <Button Style="{StaticResource LibraryAction}" Content="Import Catalog…" Click="ImportCatalog_Click"
+                                        ToolTip="Import an offline JSON catalog with model name, publisher, version, filename, role, quantization, size and license."/>
+                            </WrapPanel>
+                            <TextBlock x:Name="CatalogRefreshStatus" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"
+                                       Visibility="Collapsed"/>
+                            <Expander Header="Filters and sort" Foreground="{DynamicResource Text}" Margin="0,0,0,4">
+                                <WrapPanel Margin="0,3,0,0">
+                                    <ComboBox x:Name="CatalogRole" Style="{StaticResource LibraryFilter}" SelectionChanged="CatalogFilter_Changed"
+                                              AutomationProperties.Name="Catalog role"/>
+                                    <ComboBox x:Name="CatalogQuantization" Style="{StaticResource LibraryFilter}" SelectionChanged="CatalogFilter_Changed"
+                                              AutomationProperties.Name="Catalog quantization"/>
+                                    <ComboBox x:Name="CatalogSize" Style="{StaticResource LibraryFilter}" SelectionChanged="CatalogFilter_Changed"
+                                              AutomationProperties.Name="Catalog file size"/>
+                                    <ComboBox x:Name="CatalogCompatibility" Style="{StaticResource LibraryFilter}" SelectionChanged="CatalogFilter_Changed"
+                                              AutomationProperties.Name="GGUF file type"/>
+                                    <ComboBox x:Name="CatalogSort" Style="{StaticResource LibraryFilter}" SelectionChanged="CatalogFilter_Changed"
+                                              AutomationProperties.Name="Sort catalog entries"/>
+                                </WrapPanel>
+                            </Expander>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,9,0,0">
+                        <ComboBox x:Name="CatalogVariant" Style="{StaticResource LibraryFilter}" MinWidth="235" MaxWidth="580"
+                                  HorizontalAlignment="Left" DisplayMemberPath="VariantLabel" SelectionChanged="CatalogVariant_Changed"
+                                  AutomationProperties.Name="GGUF file and quantization"/>
+                        <TextBlock x:Name="CatalogDetail" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" MaxHeight="128"/>
+                        <WrapPanel Margin="0,7,0,0">
+                            <Button x:Name="RefreshGguf" Style="{StaticResource LibraryAction}" Content="Refresh GGUF" Click="RefreshGguf_Click"/>
+                            <Button x:Name="DownloadModel" Style="{StaticResource LibraryAction}" Content="Download"
+                                    Click="DownloadModel_Click" IsEnabled="False"/>
+                            <Button x:Name="ImportMatchingModel" Style="{StaticResource LibraryAction}" Content="Copy matching GGUF…" Click="ImportMatching_Click" IsEnabled="False"/>
+                            <Button x:Name="PublisherPage" Style="{StaticResource LibraryAction}" Content="Open publisher page" Click="Publisher_Click" IsEnabled="False"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <Grid>
+                        <ListBox x:Name="CatalogFiles" Style="{StaticResource LibraryList}" AutomationProperties.Name="Model catalog"
+                                 SelectionChanged="Catalog_Changed">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="CatalogEmpty" Margin="12" Foreground="{DynamicResource Muted}" IsHitTestVisible="False" TextWrapping="Wrap"/>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Transfers">
+                <DockPanel Margin="11">
+                    <StackPanel DockPanel.Dock="Top">
+                        <WrapPanel>
+                            <Button x:Name="PauseTransfer" Style="{StaticResource LibraryAction}" Content="Pause" Click="Pause_Click" IsEnabled="False"/>
+                            <Button x:Name="ResumeTransfer" Style="{StaticResource LibraryAction}" Content="Resume" Click="Resume_Click" IsEnabled="False"/>
+                            <Button x:Name="CancelTransfer" Style="{StaticResource LibraryAction}" Content="Cancel" Click="Cancel_Click" IsEnabled="False"/>
+                            <Button x:Name="OpenTransfer" Style="{StaticResource LibraryAction}" Content="Open Folder" Click="OpenTransfer_Click" IsEnabled="False"/>
+                            <Button x:Name="ClearTransfers" Style="{StaticResource LibraryAction}" Content="Clear Completed" Click="ClearTransfers_Click" IsEnabled="False"/>
+                        </WrapPanel>
+                        <DockPanel Margin="0,1,0,6">
+                            <TextBlock x:Name="CopyPercentage" DockPanel.Dock="Right" Margin="8,0,0,0"
+                                       Foreground="{DynamicResource Muted}" Visibility="Collapsed"/>
+                            <ProgressBar x:Name="CopyProgress" Height="6" Minimum="0" Maximum="100"
+                                         Foreground="{DynamicResource Accent}" Background="{DynamicResource Sidebar}" BorderThickness="0"
+                                         AutomationProperties.Name="Active model transfer progress"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <TextBlock x:Name="TransferDetail" DockPanel.Dock="Bottom" Margin="0,9,0,0"
+                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" MaxHeight="75"/>
+                    <Grid>
+                        <ListBox x:Name="TransferFiles" Style="{StaticResource LibraryList}" AutomationProperties.Name="Model transfers"
+                                 SelectionChanged="Transfer_Changed">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="TransfersEmpty" Margin="12" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"
+                                   Text="Model copies and their verification results appear here." TextWrapping="Wrap"/>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+            <TabItem x:Name="ModelDefaultsTab" Header="Model Defaults">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="18,14" MaxWidth="720" HorizontalAlignment="Stretch">
+                        <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                                CornerRadius="16" Padding="16">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" FontWeight="SemiBold"
+                                               Text="{Binding Value, ElementName=MinimumModelContext, StringFormat={}{0:N0} tokens}"/>
+                                    <TextBlock Text="Minimum AutoFit context" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                </DockPanel>
+                                <TextBlock Text="Arcanum loads a model only if it can provide at least this many context tokens."
+                                           Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,10"/>
+                                <Slider x:Name="MinimumModelContext" Minimum="512" Maximum="32768" Value="4096"
+                                        SmallChange="256" LargeChange="1024" TickFrequency="256" IsSnapToTickEnabled="True"
+                                        AutomationProperties.Name="Minimum AutoFit context in tokens"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                                CornerRadius="16" Padding="16" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Model loading guardrails" FontSize="16" FontWeight="SemiBold"/>
+                                <TextBlock Text="Reserve memory for Windows and other apps when loading local models."
+                                           Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,9"/>
+                                <ComboBox x:Name="ModelGuardrailChoice" Width="200" HorizontalAlignment="Left"
+                                          SelectionChanged="ModelGuardrail_Changed" AutomationProperties.Name="Model loading guardrails">
+                                    <ComboBoxItem Content="Off"/>
+                                    <ComboBoxItem Content="Relaxed"/>
+                                    <ComboBoxItem Content="Balanced"/>
+                                    <ComboBoxItem Content="Strict"/>
+                                    <ComboBoxItem Content="Custom"/>
+                                </ComboBox>
+                                <TextBlock x:Name="ModelGuardrailDescription" Foreground="{DynamicResource Muted}"
+                                           TextWrapping="Wrap" Margin="0,7,0,0"/>
+                                <StackPanel x:Name="CustomModelLimitRow" Visibility="Collapsed" Margin="0,8,0,0">
+                                    <Label Content="Maximum model file size (GiB)" Target="{Binding ElementName=CustomModelLimit}"
+                                           Foreground="{DynamicResource Text}" Padding="0,0,0,4"/>
+                                    <TextBox x:Name="CustomModelLimit" MaxLength="8" Width="95" HorizontalAlignment="Left" Padding="8,5"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Button x:Name="SaveModelDefaults" Content="Save defaults" Click="SaveModelDefaults_Click"
+                                HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                        <TextBlock x:Name="ModelDefaultsStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                                   Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="ChatModelsTab" Header="Arc Chat">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="ChatModelsPanel" Margin="16" MaxWidth="660" HorizontalAlignment="Left">
+                        <TextBlock Text="Arc Chat models" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Chat" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="ChatChatPicker" Click="WorkspaceModelPicker_Click" HorizontalAlignment="Left"
+                                    Content="Choose model…" AutomationProperties.Name="Arc Chat chat model"/>
+                        </DockPanel>
+                        <WrapPanel Margin="0,0,0,8">
+                            <TextBlock Text="Model name" VerticalAlignment="Center" Width="115" Margin="0,0,0,4"/>
+                            <TextBox x:Name="ChatModelNameInput" Style="{StaticResource AddressPill}" Width="170" MaxLength="100"
+                                     Margin="0,0,6,4" IsEnabled="False" KeyDown="WorkspaceModelName_KeyDown"
+                                     AutomationProperties.Name="Arc Chat model name"/>
+                            <Button x:Name="ChatSaveModelName" Style="{StaticResource LibraryAction}" Content="Save" IsEnabled="False"
+                                    Click="SaveWorkspaceModelName_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="ChatModelNameStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                                   Margin="115,0,0,8" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Agent config" Width="115" VerticalAlignment="Center"/>
+                            <Button x:Name="ChatAgentConfig" HorizontalAlignment="Left"
+                                    Style="{StaticResource WorkspaceFileButton}" Click="AgentConfig_Click" IsEnabled="False"
+                                    AutomationProperties.Name="Show config.toml in File Explorer"/>
+                        </DockPanel>
+                        <DockPanel>
+                            <TextBlock Text="Memory" Width="115" VerticalAlignment="Center"/>
+                            <Button x:Name="ChatMemoryFile" HorizontalAlignment="Left"
+                                    Style="{StaticResource WorkspaceFileButton}" Click="MemoryFile_Click"
+                                    ToolTip="Show the shared chat-personalization.json in File Explorer"
+                                    AutomationProperties.Name="Show the shared memory file in File Explorer"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,8" ToolTip="coding/workflow">
+                            <TextBlock Text="Action" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="ChatActionPicker" Click="WorkspaceModelPicker_Click" HorizontalAlignment="Left"
+                                    Content="Use chat model" ToolTip="coding/workflow" AutomationProperties.Name="Arc Chat action model"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Vision" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="ChatVisionPicker" Click="WorkspaceModelPicker_Click" HorizontalAlignment="Left"
+                                    Content="Bundled vision" AutomationProperties.Name="Arc Chat vision model"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Projector" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="ChatProjectorPicker" Click="WorkspaceModelPicker_Click" HorizontalAlignment="Left"
+                                    Content="Bundled projector" AutomationProperties.Name="Arc Chat vision projector"/>
+                        </DockPanel>
+                        <local:ChatImagePackView x:Name="ChatImagePack"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Introduction style" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="ChatIntroductionPicker" Click="IntroductionPicker_Click" HorizontalAlignment="Left"
+                                    Content="Workspace" AutomationProperties.Name="Arc Chat introduction style"/>
+                        </DockPanel>
+                        <TextBlock Text="Workspace skills" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,4"
+                                   AutomationProperties.HeadingLevel="Level3"/>
+                        <ContentControl x:Name="ChatSkillsView" Height="450" MaxWidth="600"
+                                        HorizontalContentAlignment="Stretch"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="CodeModelsTab" Header="Arc Code">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="CodeModelsPanel" Margin="16" MaxWidth="660" HorizontalAlignment="Left">
+                        <TextBlock Text="Arc Code models" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Chat" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="CodeChatPicker" Click="WorkspaceModelPicker_Click" HorizontalAlignment="Left"
+                                    Content="Choose model…" AutomationProperties.Name="Arc Code chat model"/>
+                        </DockPanel>
+                        <WrapPanel Margin="0,0,0,8">
+                            <TextBlock Text="Model name" VerticalAlignment="Center" Width="115" Margin="0,0,0,4"/>
+                            <TextBox x:Name="CodeModelNameInput" Style="{StaticResource AddressPill}" Width="170" MaxLength="100"
+                                     Margin="0,0,6,4" IsEnabled="False" KeyDown="WorkspaceModelName_KeyDown"
+                                     AutomationProperties.Name="Arc Code model name"/>
+                            <Button x:Name="CodeSaveModelName" Style="{StaticResource LibraryAction}" Content="Save" IsEnabled="False"
+                                    Click="SaveWorkspaceModelName_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="CodeModelNameStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                                   Margin="115,0,0,8" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Agent config" Width="115" VerticalAlignment="Center"/>
+                            <Button x:Name="CodeAgentConfig" HorizontalAlignment="Left"
+                                    Style="{StaticResource WorkspaceFileButton}" Click="AgentConfig_Click" IsEnabled="False"
+                                    AutomationProperties.Name="Show config.toml in File Explorer"/>
+                        </DockPanel>
+                        <DockPanel>
+                            <TextBlock Text="Memory" Width="115" VerticalAlignment="Center"/>
+                            <Button x:Name="CodeMemoryFile" HorizontalAlignment="Left"
+                                    Style="{StaticResource WorkspaceFileButton}" Click="MemoryFile_Click"
+                                    ToolTip="Show the shared chat-personalization.json in File Explorer"
+                                    AutomationProperties.Name="Show the shared memory file in File Explorer"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,8" ToolTip="coding/workflow">
+                            <TextBlock Text="Action" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="CodeActionPicker" Click="WorkspaceModelPicker_Click" HorizontalAlignment="Left"
+                                    Content="Use chat model" AutomationProperties.Name="Arc Code action model"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Vision" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="CodeVisionPicker" Click="WorkspaceModelPicker_Click" HorizontalAlignment="Left"
+                                    Content="Bundled vision" AutomationProperties.Name="Arc Code vision model"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Projector" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="CodeProjectorPicker" Click="WorkspaceModelPicker_Click" HorizontalAlignment="Left"
+                                    Content="Bundled projector" AutomationProperties.Name="Arc Code vision projector"/>
+                        </DockPanel>
+                        <local:ChatImagePackView x:Name="CodeImagePack"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Introduction style" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="CodeIntroductionPicker" Click="IntroductionPicker_Click" HorizontalAlignment="Left"
+                                    Content="Workspace" AutomationProperties.Name="Arc Code introduction style"/>
+                        </DockPanel>
+                        <TextBlock Text="Workspace skills" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,4"
+                                   AutomationProperties.HeadingLevel="Level3"/>
+                        <ContentControl x:Name="CodeSkillsView" Height="450" MaxWidth="600"
+                                        HorizontalContentAlignment="Stretch"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="WorkModelsTab" Header="Arc Work">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="WorkModelsPanel" Margin="16" MaxWidth="660" HorizontalAlignment="Left">
+                        <TextBlock Text="Arc Work models" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Chat" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="WorkChatPicker" Click="WorkspaceModelPicker_Click" HorizontalAlignment="Left"
+                                    Content="Choose model…" AutomationProperties.Name="Arc Work chat model"/>
+                        </DockPanel>
+                        <WrapPanel Margin="0,0,0,8">
+                            <TextBlock Text="Model name" VerticalAlignment="Center" Width="115" Margin="0,0,0,4"/>
+                            <TextBox x:Name="WorkModelNameInput" Style="{StaticResource AddressPill}" Width="170" MaxLength="100"
+                                     Margin="0,0,6,4" IsEnabled="False" KeyDown="WorkspaceModelName_KeyDown"
+                                     AutomationProperties.Name="Arc Work model name"/>
+                            <Button x:Name="WorkSaveModelName" Style="{StaticResource LibraryAction}" Content="Save" IsEnabled="False"
+                                    Click="SaveWorkspaceModelName_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="WorkModelNameStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                                   Margin="115,0,0,8" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Agent config" Width="115" VerticalAlignment="Center"/>
+                            <Button x:Name="WorkAgentConfig" HorizontalAlignment="Left"
+                                    Style="{StaticResource WorkspaceFileButton}" Click="AgentConfig_Click" IsEnabled="False"
+                                    AutomationProperties.Name="Show config.toml in File Explorer"/>
+                        </DockPanel>
+                        <DockPanel>
+                            <TextBlock Text="Memory" Width="115" VerticalAlignment="Center"/>
+                            <Button x:Name="WorkMemoryFile" HorizontalAlignment="Left"
+                                    Style="{StaticResource WorkspaceFileButton}" Click="MemoryFile_Click"
+                                    ToolTip="Show the shared chat-personalization.json in File Explorer"
+                                    AutomationProperties.Name="Show the shared memory file in File Explorer"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,8" ToolTip="coding/workflow">
+                            <TextBlock Text="Action" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="WorkActionPicker" Click="WorkspaceModelPicker_Click" HorizontalAlignment="Left"
+                                    Content="Use chat model" AutomationProperties.Name="Arc Work action model"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Vision" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="WorkVisionPicker" Click="WorkspaceModelPicker_Click" HorizontalAlignment="Left"
+                                    Content="Bundled vision" AutomationProperties.Name="Arc Work vision model"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Projector" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="WorkProjectorPicker" Click="WorkspaceModelPicker_Click" HorizontalAlignment="Left"
+                                    Content="Bundled projector" AutomationProperties.Name="Arc Work vision projector"/>
+                        </DockPanel>
+                        <local:ChatImagePackView x:Name="WorkImagePack"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Introduction style" VerticalAlignment="Center" Width="115"/>
+                            <Button x:Name="WorkIntroductionPicker" Click="IntroductionPicker_Click" HorizontalAlignment="Left"
+                                    Content="Workspace" AutomationProperties.Name="Arc Work introduction style"/>
+                        </DockPanel>
+                        <TextBlock Text="Workspace skills" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,4"
+                                   AutomationProperties.HeadingLevel="Level3"/>
+                        <ContentControl x:Name="WorkSkillsView" Height="450" MaxWidth="600"
+                                        HorizontalContentAlignment="Stretch"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

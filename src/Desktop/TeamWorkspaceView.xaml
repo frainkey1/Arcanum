@@ -1,0 +1,369 @@
+<UserControl x:Class="Arcanum.Desktop.TeamWorkspaceView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Arcanum.Desktop"
+             Background="{DynamicResource Sidebar}" Foreground="{DynamicResource Text}"
+             SizeChanged="Workspace_SizeChanged">
+    <UserControl.Resources>
+        <Style x:Key="TeamHeading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
+        </Style>
+        <Style x:Key="TeamSecondary" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="TeamEntry" TargetType="TextBox" BasedOn="{StaticResource RoundedTextBox}">
+            <Setter Property="Background" Value="{DynamicResource Panel}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Accent}"/>
+            <Setter Property="Padding" Value="6,4"/>
+        </Style>
+        <Style x:Key="TeamList" TargetType="ListBox" BasedOn="{StaticResource RoundedListBox}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        </Style>
+        <Style x:Key="TeamCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Panel}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="9"/>
+        </Style>
+        <Style x:Key="TeamPane" TargetType="Border" BasedOn="{StaticResource TeamCard}">
+            <Setter Property="Padding" Value="10"/>
+        </Style>
+        <Style x:Key="TeamAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="7,4"/>
+            <Setter Property="Margin" Value="0,0,5,5"/>
+        </Style>
+        <Style TargetType="CheckBox" BasedOn="{StaticResource RoundedCheckBox}">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Margin" Value="0,3,0,3"/>
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Surface" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}"
+                                BorderThickness="1" CornerRadius="8" Margin="0,0,2,0" Padding="6,5">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SelectedPanel}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="ActivityTemplate">
+            <Border Style="{StaticResource TeamCard}" Margin="0,0,0,6">
+                <StackPanel>
+                    <WrapPanel>
+                        <TextBlock Text="{Binding Author}" FontWeight="SemiBold" Margin="0,0,9,0"/>
+                        <TextBlock Text="{Binding Kind}" Style="{StaticResource TeamSecondary}" Margin="0,0,9,0"/>
+                        <TextBlock Text="{Binding When, StringFormat={}{0:t}}" Style="{StaticResource TeamSecondary}"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,8">
+            <DockPanel>
+                <Button x:Name="StopButton" DockPanel.Dock="Right" Content="Stop run" Click="Stop_Click"
+                        Visibility="Collapsed" Style="{StaticResource TeamAction}" Margin="8,0,0,0"/>
+                <StackPanel>
+                    <TextBlock Text="Team Workspace" Foreground="{DynamicResource Muted}"/>
+                    <TextBlock x:Name="ProjectHeading" FontSize="23" FontWeight="SemiBold"
+                               TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1"/>
+                </StackPanel>
+            </DockPanel>
+            <Expander x:Name="FolderControls" Header="Project folder and permissions" Foreground="{DynamicResource Text}" Margin="0,7,0,0">
+                <ScrollViewer MaxHeight="245" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="10,3,3,3">
+                        <WrapPanel>
+                            <Button x:Name="DefaultFolderButton" Content="Use team folder" Click="DefaultFolder_Click" Style="{StaticResource TeamAction}"/>
+                            <Button Content="Open local folder…" Click="AttachFolder_Click" Style="{StaticResource TeamAction}"/>
+                            <Button Content="Create Git worktree…" Click="Worktree_Click" Style="{StaticResource TeamAction}"/>
+                            <Button Content="Show in Explorer" Click="Explorer_Click" Style="{StaticResource TeamAction}"/>
+                            <Button x:Name="DeleteProjectButton" Content="Delete project…" Click="DeleteProject_Click"
+                                    Style="{StaticResource TeamAction}"/>
+                        </WrapPanel>
+                        <CheckBox x:Name="AllowFolderWrites" Content="Allow assigned roles to edit this folder"
+                                  Checked="FolderPermission_Changed" Unchecked="FolderPermission_Changed"/>
+                        <TextBlock Text="Build or test command" Margin="0,5,0,3" FontWeight="SemiBold"/>
+                        <DockPanel Margin="0,0,0,4">
+                            <Button Content="Browse…" Click="SelectExecutable_Click" DockPanel.Dock="Right" Style="{StaticResource TeamAction}"/>
+                            <TextBox x:Name="CommandPathInput" Style="{StaticResource TeamEntry}" MaxLength="2048"
+                                     AutomationProperties.Name="Exact executable path"/>
+                        </DockPanel>
+                        <TextBlock Text="One argument per line. The team can run only the command you approve."
+                                   Style="{StaticResource TeamSecondary}" Margin="0,0,0,3"/>
+                        <TextBox x:Name="CommandArgumentsInput" Style="{StaticResource TeamEntry}" MinHeight="35" MaxHeight="75"
+                                 MaxLength="8192" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                 AutomationProperties.Name="Command arguments, one per line"/>
+                        <WrapPanel Margin="0,5,0,0">
+                            <Button Content="Approve command" Click="ApproveCommand_Click" Style="{StaticResource TeamAction}"/>
+                            <Button Content="Revoke command" Click="RevokeCommand_Click" Style="{StaticResource TeamAction}"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="CommandStatus" Style="{StaticResource TeamSecondary}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Expander>
+            <TextBlock x:Name="FolderSummary" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" Margin="0,3,0,0"/>
+            <TextBlock x:Name="StatusText" Style="{StaticResource TeamSecondary}" AutomationProperties.LiveSetting="Polite" Margin="0,4,0,0"/>
+            <ComboBox x:Name="CompactPane" SelectedIndex="1" Visibility="Collapsed" SelectionChanged="CompactPane_Changed"
+                      AutomationProperties.Name="Workspace pane" Margin="0,5,0,0">
+                <ComboBoxItem Content="Team"/>
+                <ComboBoxItem Content="Team conversation"/>
+                <ComboBoxItem Content="Project work"/>
+            </ComboBox>
+            <Border x:Name="ToolApprovalCard" Visibility="Collapsed" Style="{StaticResource TeamCard}" Margin="0,6,0,0">
+                <StackPanel>
+                    <TextBlock x:Name="ToolApprovalHeading" Style="{StaticResource TeamHeading}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite"/>
+                    <TextBox x:Name="ToolApprovalDetails" Style="{StaticResource TeamEntry}" IsReadOnly="True"
+                             TextWrapping="Wrap" MaxHeight="145" VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="Pending team tool details" Margin="0,4,0,5"/>
+                    <WrapPanel>
+                        <Button x:Name="TeamApproveOnce" Content="Approve once" Click="ApproveTeamToolOnce_Click" Style="{StaticResource TeamAction}"/>
+                        <Button Content="Approve for this team run" Click="ApproveTeamToolForRun_Click" Style="{StaticResource TeamAction}"/>
+                        <Button Content="Deny" Click="DenyTeamTool_Click" Style="{StaticResource TeamAction}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="TeamColumn" Width="2.2*"/>
+                <ColumnDefinition x:Name="FirstGap" Width="8"/>
+                <ColumnDefinition x:Name="ChatColumn" Width="4.6*"/>
+                <ColumnDefinition x:Name="SecondGap" Width="8"/>
+                <ColumnDefinition x:Name="WorkColumn" Width="2.9*"/>
+            </Grid.ColumnDefinitions>
+            <Border x:Name="TeamPanel" Grid.Column="0" Style="{StaticResource TeamPane}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button x:Name="ManageRoles" Content="Manage roles" Click="ManageRole_Click"
+                                DockPanel.Dock="Right" Style="{StaticResource TeamAction}"/>
+                        <TextBlock Text="Team" Style="{StaticResource TeamHeading}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <StackPanel x:Name="TeamActions" DockPanel.Dock="Bottom">
+                        <WrapPanel Margin="0,5,0,0">
+                            <Button Content="Add member" Click="AddMember_Click" Style="{StaticResource TeamAction}"/>
+                            <Button Content="New role" Click="NewRole_Click" Style="{StaticResource TeamAction}"/>
+                            <Button x:Name="CopyTeamButton" Content="Copy team…" Click="CopyTeam_Click" Style="{StaticResource TeamAction}"/>
+                        </WrapPanel>
+                        <Border x:Name="TeamPresetEditor" Visibility="Collapsed" Style="{StaticResource TeamCard}">
+                            <StackPanel>
+                                <TextBlock Text="Copy roles from another project" Style="{StaticResource TeamSecondary}"/>
+                                <ComboBox x:Name="TeamPresets" DisplayMemberPath="ProjectName" Margin="0,3"
+                                          AutomationProperties.Name="Project team to copy"/>
+                                <TextBlock Text="Copied roles need fresh edit and command access." Style="{StaticResource TeamSecondary}"/>
+                                <WrapPanel Margin="0,5,0,0">
+                                    <Button Content="Copy roles" Click="ImportTeam_Click" Style="{StaticResource TeamAction}"/>
+                                    <Button Content="Cancel" Click="CancelTeamCopy_Click" Style="{StaticResource TeamAction}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="RoleEditor" Visibility="Collapsed" Style="{StaticResource TeamCard}">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="280">
+                                <StackPanel>
+                                    <TextBlock x:Name="RoleEditorHeading" Style="{StaticResource TeamHeading}" Margin="0,0,0,5"/>
+                                    <TextBlock Text="Reuse a saved role" Style="{StaticResource TeamSecondary}"/>
+                                    <ComboBox x:Name="RoleTemplates" DisplayMemberPath="Name" SelectionChanged="RoleTemplate_Changed"
+                                              AutomationProperties.Name="Saved role templates" Margin="0,2,0,5"/>
+                                    <TextBlock Text="Role name" Style="{StaticResource TeamSecondary}"/>
+                                    <TextBox x:Name="RoleName" Style="{StaticResource TeamEntry}" MaxLength="100"
+                                             AutomationProperties.Name="Role name" Margin="0,2,0,5"/>
+                                    <TextBlock Text="Local model" Style="{StaticResource TeamSecondary}"/>
+                                    <ComboBox x:Name="RoleModel" DisplayMemberPath="Name" SelectedValuePath="Path"
+                                              AutomationProperties.Name="Role model" Margin="0,2,0,5"/>
+                                    <TextBlock Text="Responsibilities and instructions" Style="{StaticResource TeamSecondary}"/>
+                                    <TextBox x:Name="RoleInstructions" Style="{StaticResource TeamEntry}" MaxLength="4000" MinHeight="42"
+                                             TextWrapping="Wrap" AcceptsReturn="True" AutomationProperties.Name="Role instructions"/>
+                                    <CheckBox x:Name="RoleCanWrite" Content="May edit files"/>
+                                    <CheckBox x:Name="RoleCanRun" Content="May run the approved command"/>
+                                    <CheckBox x:Name="RoleSupervisor" Content="Supervisor"/>
+                                    <CheckBox x:Name="SaveRoleTemplate" Content="Save role for reuse"/>
+                                    <WrapPanel Margin="0,5,0,0">
+                                        <Button x:Name="SaveRoleButton" Content="Save member" Click="SaveRole_Click" Style="{StaticResource TeamAction}"/>
+                                        <Button x:Name="RemoveRoleButton" Content="Remove member" Click="RemoveRole_Click" Style="{StaticResource TeamAction}"/>
+                                        <Button Content="Cancel" Click="CancelRole_Click" Style="{StaticResource TeamAction}"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </StackPanel>
+                    <ListBox x:Name="Roster" Style="{StaticResource TeamList}" SelectedValuePath="Id"
+                             AutomationProperties.Name="Team members" MouseDoubleClick="ManageRole_Click">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource RoundedListBoxItem}">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Margin" Value="0,0,0,6"/>
+                                <Setter Property="Padding" Value="0"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource TeamCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Model}" Style="{StaticResource TeamSecondary}" Margin="0,3,0,0"/>
+                                        <DockPanel Margin="0,4,0,0">
+                                            <Ellipse Width="7" Height="7" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                            <TextBlock Text="{Binding Status}" Style="{StaticResource TeamSecondary}"/>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <Border x:Name="ConversationPanel" Grid.Column="2" Style="{StaticResource TeamPane}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Team conversation" Style="{StaticResource TeamHeading}" Margin="0,0,0,8"/>
+                    <StackPanel x:Name="ComposerPanel" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <DockPanel Margin="0,0,0,5">
+                            <Button Content="Edit objective" Click="EditObjective_Click" DockPanel.Dock="Right" Style="{StaticResource TeamAction}"/>
+                            <TextBlock x:Name="ObjectiveText" Style="{StaticResource TeamSecondary}" MaxHeight="65" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <Border x:Name="ObjectiveEditor" Visibility="Collapsed" Style="{StaticResource TeamCard}" Margin="0,0,0,6">
+                            <StackPanel>
+                                <TextBlock Text="Project objective" Style="{StaticResource TeamSecondary}"/>
+                                <TextBox x:Name="ObjectiveInput" Style="{StaticResource TeamEntry}" MaxLength="2000" MinHeight="38"
+                                         MaxHeight="75" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                         AutomationProperties.Name="Project objective" Margin="0,2,0,5"/>
+                                <WrapPanel>
+                                    <Button Content="Save objective" Click="SaveObjective_Click" Style="{StaticResource TeamAction}"/>
+                                    <Button Content="Cancel" Click="CancelObjective_Click" Style="{StaticResource TeamAction}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <TextBox x:Name="TeamComposer" local:TypingAssist.IsTarget="True" Style="{StaticResource TeamEntry}" AutomationProperties.Name="Message the team"
+                                 MinHeight="54" MaxHeight="120" MaxLength="4000" AcceptsReturn="True"
+                                 TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="Message the team"/>
+                        <WrapPanel Margin="0,6,0,0">
+                            <ComboBox x:Name="Recipient" MinWidth="130" DisplayMemberPath="Name" SelectedValuePath="Id"
+                                      AutomationProperties.Name="Message recipient" Margin="0,0,6,5"/>
+                            <Button x:Name="SendButton" Content="Send" Click="Send_Click" Style="{StaticResource TeamAction}"/>
+                            <Button x:Name="ResumeButton" Content="Resume tasks" Click="Resume_Click" Style="{StaticResource TeamAction}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <ListBox x:Name="Conversation" Style="{StaticResource TeamList}" ItemTemplate="{StaticResource ActivityTemplate}"
+                             AutomationProperties.Name="Team conversation">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource RoundedListBoxItem}">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Padding" Value="0"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <Border x:Name="WorkPanel" Grid.Column="4" Style="{StaticResource TeamPane}">
+                <TabControl x:Name="WorkTabs" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Sidebar}"
+                            SelectionChanged="WorkTabs_Changed" Padding="4">
+                    <TabItem Header="Tasks">
+                        <DockPanel Margin="0,4,0,0">
+                            <StackPanel DockPanel.Dock="Bottom">
+                                <WrapPanel x:Name="TaskActions" Margin="0,5,0,0">
+                                    <Button Content="Add task" Click="AddTask_Click" Style="{StaticResource TeamAction}"/>
+                                    <Button Content="Edit" Click="EditTask_Click" Style="{StaticResource TeamAction}"/>
+                                    <Button Content="Requeue" Click="RequeueTask_Click" Style="{StaticResource TeamAction}"/>
+                                </WrapPanel>
+                                <Border x:Name="TaskEditor" Visibility="Collapsed" Style="{StaticResource TeamCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="Task title" Style="{StaticResource TeamSecondary}"/>
+                                        <TextBox x:Name="TaskTitleInput" Style="{StaticResource TeamEntry}" MaxLength="150" Margin="0,2,0,5"
+                                                 AutomationProperties.Name="Task title"/>
+                                        <TextBlock Text="Assignee" Style="{StaticResource TeamSecondary}"/>
+                                        <ComboBox x:Name="TaskRole" DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,2,0,5"
+                                                  AutomationProperties.Name="Task assignee"/>
+                                        <TextBlock Text="Task brief" Style="{StaticResource TeamSecondary}"/>
+                                        <TextBox x:Name="TaskBrief" Style="{StaticResource TeamEntry}" TextWrapping="Wrap"
+                                                 AcceptsReturn="True" MinHeight="48" MaxHeight="110" MaxLength="4000"
+                                                 AutomationProperties.Name="Task brief"/>
+                                        <WrapPanel Margin="0,5,0,0">
+                                            <Button Content="Save task" Click="SaveTask_Click" Style="{StaticResource TeamAction}"/>
+                                            <Button Content="Cancel" Click="CancelTask_Click" Style="{StaticResource TeamAction}"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                            <ListBox x:Name="Tasks" Style="{StaticResource TeamList}" SelectedValuePath="Id"
+                                     AutomationProperties.Name="Project tasks" MouseDoubleClick="EditTask_Click">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,7">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource TeamSecondary}" Margin="0,3,0,0"/>
+                                            <TextBlock Text="{Binding Result}" Style="{StaticResource TeamSecondary}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem Header="Files">
+                        <Grid Margin="0,4,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <WrapPanel>
+                                <Button Content="Refresh" Click="RefreshFiles_Click" Style="{StaticResource TeamAction}"/>
+                                <Button Content="Preview" Click="PreviewFile_Click" Style="{StaticResource TeamAction}"/>
+                            </WrapPanel>
+                            <ListBox x:Name="ProjectFiles" Grid.Row="1" Style="{StaticResource TeamList}"
+                                     AutomationProperties.Name="Files in the project folder" MouseDoubleClick="PreviewFile_Click"/>
+                            <TextBox x:Name="FilePreview" Grid.Row="2" Style="{StaticResource TeamEntry}" IsReadOnly="True"
+                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                     FontFamily="Consolas" AutomationProperties.Name="Selected file preview" Margin="0,6,0,0"/>
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="Decisions">
+                        <DockPanel Margin="0,4,0,0">
+                            <StackPanel x:Name="DecisionEntry" DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                                <TextBox x:Name="DecisionInput" Style="{StaticResource TeamEntry}" MaxLength="1500" MinHeight="45"
+                                         AcceptsReturn="True" TextWrapping="Wrap" AutomationProperties.Name="Project decision"/>
+                                <Button Content="Record decision" Click="RecordDecision_Click" Style="{StaticResource TeamAction}"
+                                        HorizontalAlignment="Left" Margin="0,5,0,0"/>
+                            </StackPanel>
+                            <ListBox x:Name="Decisions" Style="{StaticResource TeamList}" ItemTemplate="{StaticResource ActivityTemplate}"
+                                     AutomationProperties.Name="Project decisions"/>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem Header="Checks">
+                        <ListBox x:Name="Checks" Style="{StaticResource TeamList}" ItemTemplate="{StaticResource ActivityTemplate}"
+                                 AutomationProperties.Name="Build and test results" Margin="0,4,0,0"/>
+                    </TabItem>
+                </TabControl>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
