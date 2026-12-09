@@ -1,6 +1,18 @@
+![Arcanum banner](docs/media/arcanum-banner.png)
+
 # Arcanum
 
 Local Windows chat with a WPF desktop, SQLite history, and llama.cpp GGUF inference. Turn 1 uses a single loaded model and a single active reply.
+
+## Screenshots
+
+| Arc Chat · Indigo | Arc Chat · Dark |
+| --- | --- |
+| [![Arc Chat in the indigo theme](docs/media/arc-chat-indigo.png)](docs/media/arc-chat-indigo.png) | [![Arc Chat in the dark theme](docs/media/arc-chat-dark.png)](docs/media/arc-chat-dark.png) |
+| **Chat with the built-in browser** | **Model Library** |
+| [![Arc Chat with its built-in browser open](docs/media/arc-chat-browser.png)](docs/media/arc-chat-browser.png) | [![Arcanum Model Library showing local GGUF models](docs/media/model-library.png)](docs/media/model-library.png) |
+
+## Build from source
 
 From this directory in PowerShell:
 
