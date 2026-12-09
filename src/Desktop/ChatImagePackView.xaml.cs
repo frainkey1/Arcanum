@@ -51,12 +51,24 @@ internal partial class ChatImagePackView : UserControl
         try
         {
             if (ImagePackPicker.ToolTip is string folder)
+            {
+                PrepareModelFolder(folder, hasOverride);
                 ModelLibraryView.OpenFolder(folder);
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception)
         {
             MessagePrompt.Show(Window.GetWindow(this), error.Message, "Open model folder", image: MessageBoxImage.Warning);
         }
+    }
+
+    internal static void PrepareModelFolder(string folder, bool hasOverride)
+    {
+        if (!hasOverride)
+            Directory.CreateDirectory(folder);
+        else if (!Directory.Exists(folder))
+            throw new DirectoryNotFoundException(
+                "The selected image pack folder is unavailable. Reconnect its drive or use Choose pack folder… to select it again.");
     }
 
     private void UseBundledPack_Click(object sender, RoutedEventArgs e)

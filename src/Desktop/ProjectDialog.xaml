@@ -35,8 +35,8 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="22,18,22,16">
                     <Label Target="{Binding ElementName=ProjectNameInput}" Content="Project _name"/>
-                    <TextBox x:Name="ProjectNameInput" Height="34" VerticalContentAlignment="Center"
-                             TextChanged="ProjectName_Changed"/>
+                    <TextBox x:Name="ProjectNameInput" MinHeight="34" Padding="11,0"
+                             VerticalContentAlignment="Center" TextChanged="ProjectName_Changed"/>
                     <TextBlock x:Name="ValidationMessage" Text="Enter a project name."
                                Margin="0,5,0,0" Foreground="{DynamicResource DangerText}" Visibility="Collapsed"
                                AutomationProperties.LiveSetting="Polite"/>

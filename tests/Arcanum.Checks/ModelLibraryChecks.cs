@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Arcanum.Desktop;
 using Arcanum.LocalServices;
 
 internal static class ModelLibraryChecks
@@ -20,6 +21,19 @@ internal static class ModelLibraryChecks
         Require(model.State == LocalModelState.Available && model.Name == "Test Chat" &&
             model.Architecture == "qwen2" && model.Quantization == "F32" && model.ContextLength == 4096,
             "Inventory should read the real GGUF metadata.");
+        var previousPath = Path.Combine(root, "removed-folder", Path.GetFileName(source));
+        var managed = Path.Combine(root, "managed");
+        Require(ModelLibraryView.ResolveAssignedModelFolder(previousPath, managed, [model]) == sourceRoot,
+            "A stale chat model link should reveal the only available folder containing the same GGUF filename.");
+        var otherFolder = Directory.CreateDirectory(Path.Combine(root, "other-models")).FullName;
+        var otherPath = Path.Combine(otherFolder, Path.GetFileName(source));
+        File.Copy(source, otherPath);
+        var bothModels = new[] { model, model with { Path = otherPath } };
+        Require(ModelLibraryView.ResolveAssignedModelFolder(previousPath, managed, bothModels) is null,
+            "A stale link with several matching files must leave the choice to the user.");
+        Require(ModelLibraryView.ResolveAssignedModelFolder(source, managed, bothModels) == sourceRoot &&
+            ModelLibraryView.ResolveAssignedModelFolder(null, managed, bothModels) == managed,
+            "The model shortcut should keep using the saved folder or the managed folder when no model is assigned.");
 
         var truncated = Path.Combine(root, "truncated.gguf");
         WriteModel(truncated, payloadBytes: 128, truncate: true);

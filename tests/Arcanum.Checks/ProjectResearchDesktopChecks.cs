@@ -13,6 +13,53 @@ using Arcanum.LocalServices;
 
 internal static class ProjectResearchDesktopChecks
 {
+    internal static Task CheckProjectNameLayoutAsync()
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = new App(startDesktop: false) { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                app.InitializeComponent();
+                var owner = new Window { ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+                owner.Show();
+                try
+                {
+                    const string sample = "Project Agjpqy";
+                    foreach (var project in new ChatProject?[] { null, new(Guid.NewGuid(), sample, "", "", "") })
+                    {
+                        var dialog = new ProjectDialog(owner, project) { ShowActivated = false, Opacity = 0 };
+                        dialog.Show();
+                        try
+                        {
+                            var name = Find<TextBox>(dialog, "ProjectNameInput");
+                            if (project is null)
+                                name.Text = sample;
+                            foreach (var size in new[] { 14d, 20d })
+                            {
+                                name.FontSize = size;
+                                dialog.UpdateLayout();
+                                var host = (ScrollViewer)name.Template.FindName("PART_ContentHost", name);
+                                if (name.Text != sample || host.ExtentHeight <= 0 || host.ViewportHeight < host.ExtentHeight)
+                                    throw new InvalidOperationException(
+                                        $"{dialog.Title} clips the project name at font size {size}.");
+                            }
+                        }
+                        finally { dialog.Close(); }
+                    }
+                }
+                finally { owner.Close(); }
+                Console.WriteLine("New project and Edit project show the full name at normal and enlarged text sizes.");
+                completion.SetResult();
+            }
+            catch (Exception error) { completion.SetException(error); }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return completion.Task.WaitAsync(TimeSpan.FromSeconds(20));
+    }
+
     internal static Task RunAsync(string runtime, string model, string scratch, bool writing = false, bool office = false, bool assets = false)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

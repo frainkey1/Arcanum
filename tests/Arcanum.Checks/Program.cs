@@ -37,6 +37,12 @@ static void CheckArchive(string directory)
     Console.WriteLine("Archive eligibility, persistence, search and restore passed.");
 }
 
+if (args is ["--project-name-layout"])
+{
+    await ProjectResearchDesktopChecks.CheckProjectNameLayoutAsync();
+    return;
+}
+
 if (args is ["--transcript-streaming-desktop", var transcriptRuntime, var transcriptScratch])
 {
     await TranscriptStreamingChecks.RunAsync(transcriptRuntime, transcriptScratch);
@@ -332,6 +338,7 @@ var directory = Path.Combine(Path.GetTempPath(), "Arcanum.Checks", Guid.NewGuid(
 Directory.CreateDirectory(directory);
 try
 {
+    ChatImageChecks.CheckPackFolder(directory);
     await ModelLibraryChecks.RunAsync(directory);
     await MediaGenerationChecks.RunAsync(directory);
     VoiceChecks.Run();

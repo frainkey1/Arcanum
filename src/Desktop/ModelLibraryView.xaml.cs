@@ -348,13 +348,27 @@ internal partial class ModelLibraryView : UserControl
         }
     }
 
-    private string? AssignedModelFolder(string? modelPath) => Path.IsPathFullyQualified(modelPath ?? "")
-        ? Path.GetDirectoryName(modelPath)
-        : library?.ManagedFolder;
+    internal static string? ResolveAssignedModelFolder(string? modelPath, string? managedFolder,
+        IEnumerable<LocalModelFile> models)
+    {
+        if (modelPath is null || !Path.IsPathFullyQualified(modelPath))
+            return managedFolder;
+        var folder = Path.GetDirectoryName(modelPath);
+        if (Directory.Exists(folder))
+            return folder;
+
+        var fileName = Path.GetFileName(modelPath);
+        var matches = models.Where(model => model.State == LocalModelState.Available &&
+                Equal(Path.GetFileName(model.Path), fileName) && File.Exists(model.Path))
+            .Select(model => Path.GetDirectoryName(model.Path))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
+    }
 
     private void AddOpenModelFolder(ContextMenu menu, string? modelPath)
     {
-        var reveal = new MenuItem { Header = "Open model folder", ToolTip = AssignedModelFolder(modelPath) };
+        var reveal = new MenuItem { Header = "Open model folder",
+            ToolTip = ResolveAssignedModelFolder(modelPath, library?.ManagedFolder, models) };
         reveal.Click += (_, _) => OpenAssignedModelFolder(modelPath);
         menu.Items.Add(reveal);
     }
@@ -363,8 +377,12 @@ internal partial class ModelLibraryView : UserControl
     {
         try
         {
-            var folder = AssignedModelFolder(modelPath) ?? throw new IOException("The model library folder is unavailable.");
-            if (!Path.IsPathFullyQualified(modelPath ?? ""))
+            var hasAssignedPath = Path.IsPathFullyQualified(modelPath ?? "");
+            var folder = ResolveAssignedModelFolder(modelPath, library?.ManagedFolder, models)
+                ?? throw new DirectoryNotFoundException(hasAssignedPath
+                    ? "The saved model folder is unavailable. Reconnect its drive or use Model Library → Library → Relink… to locate the GGUF."
+                    : "The model library folder is unavailable.");
+            if (!hasAssignedPath)
                 Directory.CreateDirectory(folder);
             OpenFolder(folder);
         }

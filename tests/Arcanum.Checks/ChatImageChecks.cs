@@ -12,6 +12,28 @@ internal static class ChatImageChecks
 {
     private const string NamedRetry = "Try that again, generate the lighthouse in blue please.";
 
+    internal static void CheckPackFolder(string directory)
+    {
+        var bundled = Path.Combine(directory, "runtime", "chat-image");
+        ChatImagePackView.PrepareModelFolder(bundled, hasOverride: false);
+        if (!Directory.Exists(bundled))
+            throw new InvalidOperationException("Opening the bundled image pack location should create it on demand.");
+
+        var custom = Path.Combine(directory, "custom-image-pack");
+        try
+        {
+            ChatImagePackView.PrepareModelFolder(custom, hasOverride: true);
+            throw new InvalidOperationException("Opening a missing custom pack should report that it is unavailable.");
+        }
+        catch (DirectoryNotFoundException error) when (error.Message.Contains("Choose pack folder", StringComparison.Ordinal)) { }
+        if (Directory.Exists(custom))
+            throw new InvalidOperationException("Opening a missing custom pack should leave its location alone.");
+
+        Directory.CreateDirectory(custom);
+        ChatImagePackView.PrepareModelFolder(custom, hasOverride: true);
+        Console.WriteLine("Chat image pack folder checks passed for a clean install and custom locations.");
+    }
+
     internal static void CheckRouting()
     {
         foreach (var request in new[]
