@@ -56,7 +56,7 @@ public partial class VoiceMediaView : System.Windows.Controls.UserControl
         this.reserveRuntime = reserveRuntime;
         this.localVoice = localVoice;
         settingsPath = Path.Combine(dataDirectory, "speech-settings.json");
-        bundledPack = Path.Combine(AppContext.BaseDirectory, "runtime", "speech", WhisperSpeechWorker.PackVersion);
+        bundledPack = Path.Combine(App.BundledRuntimeDirectory, "speech", WhisperSpeechWorker.PackVersion);
         userPack = Path.Combine(dataDirectory, "speech", WhisperSpeechWorker.PackVersion);
         settings = ReadSettings();
         InitializeComponent();

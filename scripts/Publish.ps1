@@ -30,8 +30,10 @@ Push-Location $root
 try {
     $versionArgs = @()
     if ($Version) { $versionArgs = @("-p:Version=$Version") }
-    dotnet publish src/Desktop/Arcanum.Desktop.csproj -c $Configuration -r win-x64 --self-contained true -o $target -m:1 @versionArgs
+    $appDirectory = Join-Path $target 'app'
+    dotnet publish src/Desktop/Arcanum.Desktop.csproj -c $Configuration -r win-x64 --self-contained true -o $appDirectory -m:1 -p:ArcanumPortableLayout=true @versionArgs
     if ($LASTEXITCODE -ne 0) { throw 'Arcanum publish failed.' }
+    Move-Item -LiteralPath (Join-Path $appDirectory 'Arcanum.exe') -Destination $target
     Copy-Item -LiteralPath (Join-Path $root 'licenses') -Destination $target -Recurse
     Assert-NoProfileData $target
     if ($Version) {

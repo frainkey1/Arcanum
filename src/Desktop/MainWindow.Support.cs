@@ -223,7 +223,7 @@ public partial class MainWindow
             checkedAppRelease is not { Package: { } package } release || CompareAppRelease(release.Tag, AppVersion) is not > 0)
             return;
 
-        var executable = Path.Combine(AppContext.BaseDirectory, "Arcanum.exe");
+        var executable = Path.Combine(App.InstallDirectory, "Arcanum.exe");
         if (!string.Equals(Environment.ProcessPath, executable, StringComparison.OrdinalIgnoreCase))
         {
             AppUpdateStatus.Text = "Open the published Arcanum executable to install updates.";
@@ -289,7 +289,7 @@ public partial class MainWindow
         {
             using var process = Process.GetCurrentProcess();
             AppUpdateInstaller.Start(stage, new(process.Id, process.StartTime.ToUniversalTime().Ticks,
-                Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), DataDirectory, runtimeRoot));
+                App.InstallDirectory, DataDirectory, runtimeRoot));
             return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)

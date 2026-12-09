@@ -52,7 +52,7 @@ public partial class App : Application
                 Shutdown(0);
                 return;
             }
-            var runtime = Path.GetFullPath(ReadOption(e.Args, "--runtime-dir") ?? Path.Combine(AppContext.BaseDirectory, "runtime"));
+            var runtime = Path.GetFullPath(ReadOption(e.Args, "--runtime-dir") ?? BundledRuntimeDirectory);
             dataLock = CreateDataMutex(data, "Arcanum");
             try { ownsDataLock = dataLock.WaitOne(0); }
             catch (AbandonedMutexException) { ownsDataLock = true; }
@@ -107,6 +107,21 @@ public partial class App : Application
             Shutdown(1);
         }
     }
+
+    internal static string InstallDirectory
+    {
+        get
+        {
+            var appDirectory = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+            var parent = Path.GetDirectoryName(appDirectory);
+            if (parent is not null && Path.GetFileName(appDirectory).Equals("app", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(Environment.ProcessPath, Path.Combine(parent, "Arcanum.exe"), StringComparison.OrdinalIgnoreCase))
+                return parent;
+            return appDirectory;
+        }
+    }
+
+    internal static string BundledRuntimeDirectory => Path.Combine(InstallDirectory, "runtime");
 
     internal static string DefaultDataDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".arcanum");

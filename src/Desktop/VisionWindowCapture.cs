@@ -45,7 +45,7 @@ internal static class VisionWindowCapture
     public static async Task<byte[]> CaptureAsync(Candidate window, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Arcanum.exe"))
+        var start = new ProcessStartInfo(Path.Combine(App.InstallDirectory, "Arcanum.exe"))
         {
             UseShellExecute = false,
             CreateNoWindow = true,

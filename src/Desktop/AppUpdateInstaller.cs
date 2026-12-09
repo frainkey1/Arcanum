@@ -22,12 +22,14 @@ internal static class AppUpdateInstaller
     internal const long MaximumDownloadBytes = 512L * 1024 * 1024;
     private const long MaximumExtractedBytes = 1024L * 1024 * 1024;
     private const string Executable = "Arcanum.exe";
+    private const string AppDirectoryPrefix = "app/";
+    private const string AppAssembly = "Arcanum.dll";
     private const string UpdateFolder = "app-updates";
     private static readonly Regex LanguageDirectory = new(@"^[a-z]{2,3}(?:-[a-zA-Z]{2,4})?$",
         RegexOptions.CultureInvariant);
     private static readonly HashSet<string> RequiredFiles = new(StringComparer.OrdinalIgnoreCase)
     {
-        Executable, "Arcanum.dll", "Arcanum.deps.json", "Arcanum.runtimeconfig.json", "hostfxr.dll", "hostpolicy.dll"
+        AppAssembly, "Arcanum.deps.json", "Arcanum.runtimeconfig.json", "hostfxr.dll", "hostpolicy.dll"
     };
 
     internal static async Task<string> StageAsync(HttpClient client, AppUpdatePackage package, string tag, string dataDirectory,
@@ -40,8 +42,8 @@ internal static class AppUpdateInstaller
             var zip = Path.Combine(stage, AssetName);
             await DownloadAsync(client, package, zip, progress, token);
             var payload = Path.Combine(stage, "payload");
-            await Task.Run(() => Extract(zip, payload, token), token);
-            var version = FileVersionInfo.GetVersionInfo(Path.Combine(payload, "Arcanum.dll")).ProductVersion?.Split('+', 2)[0];
+            var assembly = await Task.Run(() => Extract(zip, payload, token), token);
+            var version = FileVersionInfo.GetVersionInfo(Path.Combine(payload, assembly)).ProductVersion?.Split('+', 2)[0];
             if (version is null || MainWindow.CompareAppRelease(tag, version) != 0)
                 throw new InvalidDataException("The update ZIP’s app version does not match the GitHub release tag.");
             File.Delete(zip);
@@ -88,7 +90,7 @@ internal static class AppUpdateInstaller
             throw new IOException("The update ZIP did not match the SHA-256 digest and size listed on GitHub.");
     }
 
-    internal static void Extract(string zip, string payload, CancellationToken token)
+    internal static string Extract(string zip, string payload, CancellationToken token)
     {
         using var archive = ZipFile.OpenRead(zip);
         if (archive.Entries.Count > 3000)
@@ -109,8 +111,7 @@ internal static class AppUpdateInstaller
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             entry.ExtractToFile(destination);
         }
-        if (!RequiredFiles.IsSubsetOf(files))
-            throw new InvalidDataException("The update ZIP does not contain a complete Windows app.");
+        return ValidateAppLayout(files);
     }
 
     private static bool IsAppFile(string path)
@@ -119,15 +120,34 @@ internal static class AppUpdateInstaller
         if (parts.Any(part => part.Length == 0 || part.EndsWith('.') || part.EndsWith(' ') ||
             part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
             return false;
+        if (path.Equals(Executable, StringComparison.OrdinalIgnoreCase) || IsLicenseFile(path))
+            return true;
+
+        var relative = path.StartsWith(AppDirectoryPrefix, StringComparison.OrdinalIgnoreCase)
+            ? path[AppDirectoryPrefix.Length..] : path;
+        parts = relative.Split('/');
         if (parts.Length == 1)
         {
-            var extension = Path.GetExtension(path).ToLowerInvariant();
+            var extension = Path.GetExtension(relative).ToLowerInvariant();
             return extension is ".dll" or ".pdb" or ".txt" or ".xml" ||
-                RequiredFiles.Contains(path) || path.Equals("createdump.exe", StringComparison.OrdinalIgnoreCase);
+                RequiredFiles.Contains(relative) || relative.Equals("createdump.exe", StringComparison.OrdinalIgnoreCase);
         }
-        return parts[0] is "Assets" or "licenses" or "runtimes" ||
+        return parts[0] is "Assets" or "runtimes" ||
             (parts.Length == 2 && LanguageDirectory.IsMatch(parts[0]) &&
-                path.EndsWith(".resources.dll", StringComparison.OrdinalIgnoreCase));
+                relative.EndsWith(".resources.dll", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool IsLicenseFile(string path) => path.StartsWith("licenses/", StringComparison.OrdinalIgnoreCase);
+
+    private static string ValidateAppLayout(HashSet<string> files)
+    {
+        var grouped = files.Any(path => path.StartsWith(AppDirectoryPrefix, StringComparison.OrdinalIgnoreCase));
+        var prefix = grouped ? AppDirectoryPrefix : "";
+        if (!files.Contains(Executable) || RequiredFiles.Any(name => !files.Contains(prefix + name)) ||
+            (grouped && files.Any(path => !path.Equals(Executable, StringComparison.OrdinalIgnoreCase) &&
+                !IsLicenseFile(path) && !path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))))
+            throw new InvalidDataException("The update ZIP does not contain a complete Windows app.");
+        return prefix + AppAssembly;
     }
 
     internal static void Start(string stage, StagedAppUpdate plan)
@@ -218,8 +238,11 @@ internal static class AppUpdateInstaller
 
         var files = Directory.EnumerateFiles(payload, "*", SearchOption.AllDirectories).Select(source =>
             (Source: source, Relative: Path.GetRelativePath(payload, source).Replace('\\', '/'))).ToArray();
-        if (files.Any(file => !IsAppFile(file.Relative)) || !RequiredFiles.IsSubsetOf(files.Select(file => file.Relative)))
+        if (files.Any(file => !IsAppFile(file.Relative)))
             throw new InvalidDataException("The staged application files are incomplete.");
+        var assembly = ValidateAppLayout(files.Select(file => file.Relative).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        if (assembly == AppAssembly && File.Exists(Path.Combine(installation, AppDirectoryPrefix, AppAssembly)))
+            throw new InvalidDataException("This update ZIP uses the older installation layout.");
 
         var transaction = Path.Combine(installation, ".arcanum-update-" + Guid.NewGuid().ToString("N"));
         var applied = new Stack<(string Destination, string? Backup)>();
@@ -227,7 +250,8 @@ internal static class AppUpdateInstaller
         var keepBackup = false;
         try
         {
-            foreach (var (source, relative) in files.OrderBy(file => file.Relative == Executable))
+            foreach (var (source, relative) in files.OrderBy(file =>
+                file.Relative.Equals(Executable, StringComparison.OrdinalIgnoreCase)))
             {
                 var destination = Path.Combine(installation, relative);
                 var folder = ResolveDestinationFolder(installation, relative);

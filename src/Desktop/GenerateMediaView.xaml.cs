@@ -16,7 +16,7 @@ internal partial class GenerateMediaView : UserControl
 {
     private readonly LocalMediaGenerator generator;
     private readonly string configurationPath;
-    private readonly string bundledImageCheckpoint = Path.Combine(AppContext.BaseDirectory, "runtime", "diffusion",
+    private readonly string bundledImageCheckpoint = Path.Combine(App.BundledRuntimeDirectory, "diffusion",
         "stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf");
     private readonly Dictionary<Guid, MediaJob> latestJobByMessage = [];
     private CancellationTokenSource? activeCancellation;
@@ -31,7 +31,7 @@ internal partial class GenerateMediaView : UserControl
         generator = new LocalMediaGenerator(dataDirectory, reserveRuntime);
         configurationPath = Path.Combine(dataDirectory, "media-generation.json");
         LoadPack();
-        var bundledWorker = Path.Combine(AppContext.BaseDirectory, "runtime", "diffusion", "sd-cli.exe");
+        var bundledWorker = Path.Combine(App.BundledRuntimeDirectory, "diffusion", "sd-cli.exe");
         if (string.IsNullOrWhiteSpace(WorkerPath.Text) && File.Exists(bundledWorker))
             WorkerPath.Text = bundledWorker;
         GenerationMode.SelectedIndex = 0;

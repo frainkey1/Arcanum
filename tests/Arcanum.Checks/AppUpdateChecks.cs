@@ -45,13 +45,14 @@ internal static class AppUpdateChecks
         }
         catch (JsonException) { }
 
-        CheckInstallation(directory);
+        CheckInstallation(directory, grouped: false);
+        CheckInstallation(directory, grouped: true);
         Console.WriteLine("App update checks passed for release metadata, safe extraction, replacement and rollback.");
     }
 
-    private static void CheckInstallation(string root)
+    private static void CheckInstallation(string root, bool grouped)
     {
-        var directory = Path.Combine(root, "app-update");
+        var directory = Path.Combine(root, grouped ? "app-update-grouped" : "app-update-flat");
         var installation = Path.Combine(directory, "current");
         var payload = Path.Combine(directory, "payload");
         Directory.CreateDirectory(installation);
@@ -61,8 +62,14 @@ internal static class AppUpdateChecks
         File.WriteAllText(Path.Combine(installation, "Arcanum.exe"), "before");
 
         var archivePath = Path.Combine(directory, AppUpdateInstaller.AssetName);
-        var appFiles = new[] { "Arcanum.exe", "Arcanum.dll", "Arcanum.deps.json", "Arcanum.runtimeconfig.json",
-            "hostfxr.dll", "hostpolicy.dll" };
+        var appFiles = new[] { "Arcanum.dll", "Arcanum.deps.json", "Arcanum.runtimeconfig.json",
+            "hostfxr.dll", "hostpolicy.dll" }.Select(name => grouped ? "app/" + name : name)
+            .Prepend("Arcanum.exe").ToArray();
+        if (grouped)
+        {
+            Directory.CreateDirectory(Path.Combine(installation, "app"));
+            File.WriteAllText(Path.Combine(installation, "app", "Arcanum.dll"), "before");
+        }
         using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
         {
             foreach (var name in appFiles)

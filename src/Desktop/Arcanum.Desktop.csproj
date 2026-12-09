@@ -24,4 +24,13 @@
     <ProjectReference Include="../Core/Arcanum.Core.csproj" />
     <ProjectReference Include="../LocalServices/Arcanum.LocalServices.csproj" />
   </ItemGroup>
+  <Target Name="CreatePortableAppHost" AfterTargets="Publish" Condition="'$(ArcanumPortableLayout)' == 'true'">
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                   AppHostDestinationPath="$(PublishDir)$(AssemblyName).exe"
+                   AppBinaryName="app/$(AssemblyName)$(TargetExt)"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                   WindowsGraphicalUserInterface="true"
+                   Retries="$(CopyRetryCount)"
+                   RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" />
+  </Target>
 </Project>

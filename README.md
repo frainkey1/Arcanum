@@ -26,7 +26,7 @@ From this directory in PowerShell:
 
 Publish prints the path to the self-contained Windows x64 desktop executable. Open the model picker beside **Send**. Choose **Add GGUF…** for the first model, such as the reference model under `artifacts/turn1/assets`. To switch models later, filter the list and select a model. Selection starts the worker automatically.
 
-Open **Settings → Support** to check for app releases, read the documentation, or visit the project on GitHub. Optional weekly or monthly checks run while Arcanum is open. Download and install verifies the update ZIP, replaces the app files, and restarts Arcanum. User data and runtime packs stay in place. For a public update, pass `-Version X.Y.Z` to `Publish.ps1` and attach the generated `Arcanum-win-x64-app.zip` to the matching GitHub release tag `vX.Y.Z`. The update ZIP is intended for existing installations. The publish folder contains the app and bundled runtime for a fresh installation.
+Open **Settings → Support** to check for app releases, read the documentation, or visit the project on GitHub. Optional weekly or monthly checks run while Arcanum is open. Download and install verifies the update ZIP, replaces the app files, and restarts Arcanum. User data and runtime packs stay in place. For a public update, pass `-Version X.Y.Z` to `Publish.ps1` and attach the generated `Arcanum-win-x64-app.zip` to the matching GitHub release tag `vX.Y.Z`. The update ZIP is intended for existing portable releases. For a fresh installation, extract the full Windows ZIP and open `Arcanum.exe` next to the `app`, `runtime`, and `licenses` folders.
 
 Choose CPU or Vulkan under **Settings → Runtime → GGUF backend**. The selection is saved and applied to the current model when chat is idle.
 

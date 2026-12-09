@@ -318,7 +318,7 @@ public partial class MainWindow
         TryOpenFromDesktop("ms-settings:startupapps");
 
     private void OpenLicenses_Click(object sender, RoutedEventArgs e) =>
-        TryOpenFromDesktop(Path.Combine(AppContext.BaseDirectory, "licenses"));
+        TryOpenFromDesktop(Path.Combine(App.InstallDirectory, "licenses"));
 
     private bool TryOpenFromDesktop(string path)
     {

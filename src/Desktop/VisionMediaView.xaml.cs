@@ -651,7 +651,7 @@ internal partial class VisionMediaView : UserControl
 
     private static string? FindPackFile(string name)
     {
-        var candidate = Path.Combine(AppContext.BaseDirectory, "runtime", "vision", name);
+        var candidate = Path.Combine(App.BundledRuntimeDirectory, "vision", name);
         return File.Exists(candidate) ? candidate : null;
     }
 
