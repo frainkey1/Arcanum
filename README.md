@@ -4,6 +4,14 @@
 
 Local Windows chat with a WPF desktop, SQLite history, and llama.cpp GGUF inference. Turn 1 uses a single loaded model and a single active reply.
 
+## Setup Once Update within the App
+
+1. Download [Arcanum-1.0.0-win-x64.zip](https://github.com/frainkey1/Arcanum/releases/download/v1.0.0/Arcanum-1.0.0-win-x64.zip) for Windows x64.
+2. Right-click the ZIP, choose **Extract All…**, and pick a folder you can write to. Open `Arcanum.exe` from the extracted folder. Keep the `app`, `runtime`, and `licenses` folders beside it.
+3. In Arcanum, go to **Settings → Model Library**. Use **Explore Models** to download a compatible chat model, or choose **Link GGUF…** on the **Library** tab to add one you already have. Then select your model in Arc Chat.
+
+For future releases, go to **Settings → Support → Check for updates**. When a newer version is available, choose **Download and install**. Arcanum verifies the update, replaces the app files, and restarts. Your chats, settings, and models stay in place. You can also turn on **Automatically check for updates**.
+
 ## Screenshots
 
 | Arc Chat · Indigo | Arc Chat · Dark |
@@ -26,7 +34,7 @@ From this directory in PowerShell:
 
 Publish prints the path to the self-contained Windows x64 desktop executable. Open the model picker beside **Send**. Choose **Add GGUF…** for the first model, such as the reference model under `artifacts/turn1/assets`. To switch models later, filter the list and select a model. Selection starts the worker automatically.
 
-Open **Settings → Support** to check for app releases, read the documentation, or visit the project on GitHub. Optional weekly or monthly checks run while Arcanum is open. Download and install verifies the update ZIP, replaces the app files, and restarts Arcanum. User data and runtime packs stay in place. For a public update, pass `-Version X.Y.Z` to `Publish.ps1` and attach the generated `Arcanum-win-x64-app.zip` to the matching GitHub release tag `vX.Y.Z`. The update ZIP is intended for existing portable releases. For a fresh installation, extract the full Windows ZIP and open `Arcanum.exe` next to the `app`, `runtime`, and `licenses` folders.
+To package an update, pass `-Version X.Y.Z` to `Publish.ps1` and attach the generated `Arcanum-win-x64-app.zip` to the matching GitHub release tag `vX.Y.Z`.
 
 Choose CPU or Vulkan under **Settings → Runtime → GGUF backend**. The selection is saved and applied to the current model when chat is idle.
 
