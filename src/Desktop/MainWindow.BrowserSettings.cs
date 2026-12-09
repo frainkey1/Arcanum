@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Win32;
 
 namespace Arcanum.Desktop;
 
@@ -17,6 +18,8 @@ public partial class MainWindow
 
     private string BrowserPackageDirectory =>
         Path.Combine(Path.GetDirectoryName(BrowserProfileDirectory)!, "BrowserExtensions");
+
+    private string BrowserExtensionReceipts => Path.Combine(BrowserPackageDirectory, "local");
 
     private async Task<CoreWebView2Environment> GetBrowserEnvironmentAsync()
     {
@@ -33,11 +36,19 @@ public partial class MainWindow
         }
     }
 
-    private async void BrowserSettings_Click(object sender, RoutedEventArgs e)
+    private async void BrowserSettings_Click(object sender, RoutedEventArgs e) =>
+        await ShowBrowserSettingsAsync(openExtensions: false);
+
+    private async void OpenBrowserExtensionsSettings() => await ShowBrowserSettingsAsync(openExtensions: true);
+
+    private async Task ShowBrowserSettingsAsync(bool openExtensions)
     {
         ShowPage(BrowserSettingsView);
         RefreshBrowserAccessControls();
-        await RunExtensionOperationAsync();
+        var refresh = extensionOperation ?? RunExtensionOperationAsync();
+        if (openExtensions)
+            await Dispatcher.InvokeAsync(() => BrowserExtensionsHeading.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
+        await refresh;
     }
 
     private void RefreshBrowserAccessControls()
@@ -126,6 +137,8 @@ public partial class MainWindow
         ClearBrowserDataButton.IsEnabled = false;
         try
         {
+            if (kinds.HasFlag(CoreWebView2BrowsingDataKinds.BrowsingHistory))
+                AddressHistory.Clear();
             var profile = await ReadBrowserProfileAsync();
             await profile.ClearBrowsingDataAsync(kinds);
             BrowserDataStatus.Text = "Selected browsing data cleared.";
@@ -146,43 +159,111 @@ public partial class MainWindow
     private async void ExtensionRemove_Click(object sender, RoutedEventArgs e) =>
         await RunExtensionOperationAsync(SelectedPackage(sender), remove: true);
 
+    private async void LoadBrowserExtension_Click(object sender, RoutedEventArgs e)
+    {
+        if (extensionOperation is not null || closing)
+            return;
+        var picker = new OpenFolderDialog { Title = "Choose an unpacked browser extension folder" };
+        if (picker.ShowDialog(this) != true)
+            return;
+        var folder = picker.FolderName;
+        BrowserExtensionManifest manifest;
+        try { manifest = BrowserExtensionManifest.Read(folder); }
+        catch (Exception error) when (IsExtensionError(error))
+        {
+            ExtensionOperationStatus.Text = $"Couldn’t install the extension. {error.Message}";
+            return;
+        }
+        if (ConfirmBrowserExtension(manifest))
+            await InstallBrowserExtensionAsync(folder);
+    }
+
+    private bool ConfirmBrowserExtension(BrowserExtensionManifest manifest, bool fromChromeStore = false, bool updating = false)
+    {
+        var confirmation = updating
+            ? $"Update {manifest.Name} to {manifest.Version}? This version requests additional access."
+            : $"Install {manifest.Name} in Arcanum?";
+        if (fromChromeStore)
+            confirmation += "\n\nSource: Chrome Web Store (verified)";
+        if (manifest.AccessSummary.Length > 0)
+            confirmation += $"\n\nRequested access\n{manifest.AccessSummary}";
+        if (manifest.HasToolbarAction)
+            confirmation += "\n\nThe extension’s toolbar action is unavailable in Arcanum.";
+        return MessagePrompt.Show(this, confirmation, updating ? "Update browser extension" : "Install browser extension", MessageBoxButton.OKCancel,
+            MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+    }
+
+    internal Task InstallBrowserExtensionAsync(string folder) => RunExtensionOperationAsync(profile =>
+        InstallManagedBrowserExtensionAsync(profile, folder));
+
+    private async Task InstallManagedBrowserExtensionAsync(CoreWebView2Profile profile, string folder, string? expectedId = null)
+    {
+        BrowserExtensionManifest.Read(folder);
+        Directory.CreateDirectory(BrowserExtensionReceipts);
+        var extension = await profile.AddBrowserExtensionAsync(folder);
+        try
+        {
+            if (expectedId is not null && extension.Id != expectedId)
+                throw new InvalidDataException("WebView2 returned a different extension ID.");
+            File.WriteAllText(Path.Combine(BrowserExtensionReceipts, extension.Id), expectedId ?? string.Empty);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            await extension.RemoveAsync();
+            throw;
+        }
+    }
+
     private static BrowserExtensionPackage SelectedPackage(object sender) =>
         ((Button)sender).Tag as string == BrowserExtensionPackage.DuckDuckGo.Key
             ? BrowserExtensionPackage.DuckDuckGo
             : BrowserExtensionPackage.UBlock;
 
-    private async Task RunExtensionOperationAsync(BrowserExtensionPackage? package = null, bool remove = false)
+    private Task RunExtensionOperationAsync(BrowserExtensionPackage package, bool remove = false) =>
+        RunExtensionOperationAsync(async profile =>
+        {
+            var extension = package.FindInstalled(BrowserPackageDirectory, await profile.GetBrowserExtensionsAsync());
+            if (remove)
+            {
+                if (extension is not null)
+                {
+                    await extension.RemoveAsync();
+                    ClearBrowserExtensionPin(extension.Id);
+                }
+            }
+            else if (extension is null)
+                await package.InstallAsync(profile, BrowserPackageDirectory, runtimeRoot);
+            else
+                await extension.EnableAsync(!extension.IsEnabled);
+        });
+
+    private async Task RunExtensionOperationAsync(Func<CoreWebView2Profile, Task>? change = null, Func<string>? completedStatus = null)
     {
         if (extensionOperation is not null || closing)
             return;
-        extensionOperation = UpdateBrowserExtensionsAsync(package, remove);
+        extensionOperation = UpdateBrowserExtensionsAsync(change, completedStatus);
         try { await extensionOperation; }
         finally { extensionOperation = null; }
     }
 
-    private async Task UpdateBrowserExtensionsAsync(BrowserExtensionPackage? package, bool remove)
+    private async Task UpdateBrowserExtensionsAsync(Func<CoreWebView2Profile, Task>? change, Func<string>? completedStatus)
     {
         DuckDuckGoExtensionAction.IsEnabled = UBlockExtensionAction.IsEnabled = false;
         DuckDuckGoExtensionRemove.IsEnabled = UBlockExtensionRemove.IsEnabled = false;
-        ExtensionOperationStatus.Text = package is null ? "Checking extensions…" : "Updating extension…";
+        LoadBrowserExtensionButton.IsEnabled = LocalBrowserExtensions.IsEnabled = CheckChromeStoreUpdatesButton.IsEnabled = false;
+        ExtensionOperationStatus.Text = change is null ? "Checking extensions…" : "Updating extension…";
         string? errorMessage = null;
         try
         {
+            if (extensionToolbarRefresh is { } toolbarRefresh)
+                await toolbarRefresh;
             var profile = await ReadBrowserProfileAsync();
-            if (package is not null)
+            await RecoverChromeStoreReplacementsAsync(profile);
+            if (change is not null)
             {
                 try
                 {
-                    var extension = package.FindInstalled(BrowserPackageDirectory, await profile.GetBrowserExtensionsAsync());
-                    if (remove)
-                    {
-                        if (extension is not null)
-                            await extension.RemoveAsync();
-                    }
-                    else if (extension is null)
-                        await package.InstallAsync(profile, BrowserPackageDirectory, runtimeRoot);
-                    else
-                        await extension.EnableAsync(!extension.IsEnabled);
+                    await change(profile);
                 }
                 catch (Exception error) when (IsExtensionError(error))
                 {
@@ -191,11 +272,18 @@ public partial class MainWindow
             }
 
             var extensions = await profile.GetBrowserExtensionsAsync();
-            UpdateExtensionRow(BrowserExtensionPackage.DuckDuckGo, extensions, DuckDuckGoExtensionStatus,
+            var duckDuckGo = UpdateExtensionRow(BrowserExtensionPackage.DuckDuckGo, extensions, DuckDuckGoExtensionStatus,
                 DuckDuckGoExtensionAction, DuckDuckGoExtensionRemove, "DuckDuckGo");
-            UpdateExtensionRow(BrowserExtensionPackage.UBlock, extensions, UBlockExtensionStatus,
+            var uBlock = UpdateExtensionRow(BrowserExtensionPackage.UBlock, extensions, UBlockExtensionStatus,
                 UBlockExtensionAction, UBlockExtensionRemove, "uBlock Origin Lite");
-            ExtensionOperationStatus.Text = errorMessage ?? (package is null ? "" : "Reload open pages to apply the change.");
+            DuckDuckGoExtensionCard.Tag = duckDuckGo;
+            UBlockExtensionCard.Tag = uBlock;
+            ShowLocalExtensions(extensions.Where(extension => extension.Id != duckDuckGo && extension.Id != uBlock &&
+                File.Exists(Path.Combine(BrowserExtensionReceipts, extension.Id))));
+            RefreshExtensionToolbars(extensions, duckDuckGo, uBlock);
+            LoadBrowserExtensionButton.IsEnabled = LocalBrowserExtensions.IsEnabled = CheckChromeStoreUpdatesButton.IsEnabled = true;
+            ExtensionOperationStatus.Text = errorMessage ?? completedStatus?.Invoke() ??
+                (change is null ? "" : "Reload open pages to apply the change.");
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -207,7 +295,64 @@ public partial class MainWindow
         }
     }
 
-    private void UpdateExtensionRow(BrowserExtensionPackage package, IReadOnlyList<CoreWebView2BrowserExtension> extensions,
+    private void ShowLocalExtensions(IEnumerable<CoreWebView2BrowserExtension> extensions)
+    {
+        LocalBrowserExtensions.Children.Clear();
+        foreach (var extension in extensions.OrderBy(extension => extension.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock
+                { Text = extension.Name, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            var status = new TextBlock { Text = extension.IsEnabled ? "Enabled" : "Disabled", Margin = new Thickness(0, 4, 0, 8) };
+            status.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            content.Children.Add(status);
+            if (chromeStoreNeedsConsent.ContainsKey(extension.Id))
+            {
+                var pending = new TextBlock
+                {
+                    Text = "Update available. Use Check for extension updates to review its new permissions.",
+                    TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
+                };
+                pending.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+                content.Children.Add(pending);
+            }
+
+            var commands = new WrapPanel();
+            var label = extension.IsEnabled ? "Disable" : "Enable";
+            var toggle = new Button { Content = label, Margin = new Thickness(0, 0, 8, 0) };
+            var remove = new Button { Content = "Remove" };
+            AutomationProperties.SetName(toggle, $"{label} {extension.Name}");
+            AutomationProperties.SetName(remove, $"Remove {extension.Name}");
+            toggle.Click += async (_, _) => await RunExtensionOperationAsync(_ => extension.EnableAsync(!extension.IsEnabled));
+            remove.Click += async (_, _) => await RunExtensionOperationAsync(async _ =>
+            {
+                var receipt = Path.Combine(BrowserExtensionReceipts, extension.Id);
+                var storePath = ReadChromeStorePath(extension.Id);
+                await extension.RemoveAsync();
+                ClearBrowserExtensionPin(extension.Id);
+                chromeStoreNeedsConsent.Remove(extension.Id);
+                File.Delete(receipt);
+                if (storePath is not null)
+                    CleanChromeStoreStaging(storePath);
+            });
+            commands.Children.Add(toggle);
+            if (CreateExtensionOptionsButton(extension) is { } options)
+                commands.Children.Add(options);
+            commands.Children.Add(remove);
+            content.Children.Add(commands);
+
+            var card = new Border
+            {
+                Child = content, Tag = extension.Id, Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(14),
+                CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1)
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "Panel");
+            card.SetResourceReference(Border.BorderBrushProperty, "Line");
+            LocalBrowserExtensions.Children.Add(card);
+        }
+    }
+
+    private string? UpdateExtensionRow(BrowserExtensionPackage package, IReadOnlyList<CoreWebView2BrowserExtension> extensions,
         TextBlock status, Button action, Button remove, string name)
     {
         var extension = package.FindInstalled(BrowserPackageDirectory, extensions);
@@ -222,6 +367,7 @@ public partial class MainWindow
         remove.Visibility = extension is null ? Visibility.Collapsed : Visibility.Visible;
         remove.IsEnabled = extension is not null;
         AutomationProperties.SetName(remove, $"Remove {name}");
+        return extension?.Id;
     }
 
     private static bool IsExtensionError(Exception error) =>

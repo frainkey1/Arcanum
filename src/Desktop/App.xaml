@@ -13,6 +13,11 @@
             </ResourceDictionary.MergedDictionaries>
         <CornerRadius x:Key="ButtonCorners">18</CornerRadius>
 
+        <DataTemplate x:Key="BrowserSuggestionHeader">
+            <TextBlock Text="{Binding Name}" Margin="10,8,10,2" FontSize="11" FontWeight="SemiBold"
+                       Foreground="{DynamicResource Muted}" AutomationProperties.HeadingLevel="Level3"/>
+        </DataTemplate>
+
         <Style x:Key="ChatMenuDivider" TargetType="Separator">
             <Setter Property="Template">
                 <Setter.Value>

@@ -15,9 +15,16 @@
                             <MenuItem x:Name="ReadPageItem" Header="Use page text in chat" Click="UsePageInChat_Click"/>
                             <MenuItem x:Name="DevToolsItem" Header="Open developer tools" Click="OpenDevTools_Click"/>
                             <Separator/>
+                            <MenuItem x:Name="BrowserHistoryItem" Header="History" Click="BrowserHistory_Click"/>
+                            <MenuItem x:Name="BrowserBookmarksItem" Header="Bookmarks" Click="BrowserBookmarks_Click"/>
+                            <MenuItem x:Name="InstallChromeStoreExtensionItem" Header="Install from Chrome Web Store…"
+                                      Visibility="Collapsed" Click="InstallChromeStoreExtension_Click"/>
+                            <MenuItem x:Name="BrowserExtensionsItem" Header="Extensions…" Click="BrowserExtensions_Click"/>
+                            <Separator/>
                             <MenuItem x:Name="FindItem" Header="Find in page" Click="Find_Click"/>
                             <MenuItem x:Name="PrintItem" Header="Print…" Click="Print_Click"/>
                             <MenuItem x:Name="ScreenshotItem" Header="Take a screenshot…" Click="Screenshot_Click"/>
+                            <MenuItem x:Name="MediaVolumeItem" Header="Toggle media volume boost (150%)" Click="MediaVolume_Click"/>
                             <MenuItem x:Name="ZoomInItem" Header="Zoom in" Click="ZoomIn_Click"/>
                             <MenuItem x:Name="ZoomOutItem" Header="Zoom out" Click="ZoomOut_Click"/>
                             <MenuItem x:Name="ZoomResetItem" Header="Reset zoom" Click="ZoomReset_Click"/>
@@ -25,6 +32,10 @@
                         </ContextMenu>
                     </Button.ContextMenu>
                 </Button>
+                <Button x:Name="BookmarkPageButton" DockPanel.Dock="Right" Content="☆" Width="29" Padding="0"
+                        Margin="5,0,0,0" FontSize="16" ToolTip="Bookmark this page"
+                        AutomationProperties.Name="Bookmark this page" Click="BookmarkPage_Click" IsEnabled="False"/>
+                <local:BrowserExtensionToolbar x:Name="ExtensionToolbar" DockPanel.Dock="Right"/>
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                     <Button x:Name="BackButton" Content="‹" Width="22" Padding="0" Margin="0,0,2,0"
                             ToolTip="Back" AutomationProperties.Name="Back" Click="Back_Click" IsEnabled="False"/>
@@ -37,7 +48,8 @@
                     <TextBox x:Name="AddressBox" Style="{StaticResource AddressPill}" local:TypingAssist.IsTarget="True"
                              ContextMenu="{StaticResource BrowserEditMenu}"
                              AutomationProperties.Name="Search DuckDuckGo or enter a web address"
-                             ToolTip="Search DuckDuckGo or enter a web address" PreviewKeyDown="Address_KeyDown"/>
+                             ToolTip="Search DuckDuckGo or enter a web address" PreviewKeyDown="Address_KeyDown"
+                             PreviewMouseDoubleClick="Address_DoubleClick"/>
                     <TextBlock Text="Search DuckDuckGo or enter a web address" Margin="12,0" VerticalAlignment="Center"
                                Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" IsHitTestVisible="False">
                         <TextBlock.Style>

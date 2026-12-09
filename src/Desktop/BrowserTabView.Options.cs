@@ -1,6 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 
@@ -13,6 +14,12 @@ internal partial class BrowserTabView
     public bool ComposerHidden { get; set; }
     public event Action? ComposerVisibilityChanged;
 
+    internal static CustomPopupPlacement[] PlaceBrowserMenu(Size menu, Size button, Point offset) =>
+    [
+        new(new Point(button.Width - menu.Width, button.Height + 4), PopupPrimaryAxis.Vertical),
+        new(new Point(button.Width - menu.Width, -menu.Height - 4), PopupPrimaryAxis.Vertical)
+    ];
+
     private void BrowserOptions_Click(object sender, RoutedEventArgs e)
     {
         BrowserOptionsMenu.PlacementTarget = BrowserOptionsButton;
@@ -23,7 +30,10 @@ internal partial class BrowserTabView
     {
         FindItem.IsEnabled = PrintItem.IsEnabled = pageReady;
         ScreenshotItem.IsEnabled = pageReady && !capturingScreenshot;
+        MediaVolumeItem.IsEnabled = pageReady && !changingMediaVolume;
         ComposerVisibilityItem.Header = ComposerHidden ? "Show composer" : "Hide composer";
+        InstallChromeStoreExtensionItem.Visibility = ChromeStoreListingId is not null && ChromeStoreInstallRequested is not null
+            ? Visibility.Visible : Visibility.Collapsed;
         var zoom = WebPage.ZoomFactor;
         ZoomInItem.IsEnabled = zoom < 3;
         ZoomOutItem.IsEnabled = zoom > 0.5;

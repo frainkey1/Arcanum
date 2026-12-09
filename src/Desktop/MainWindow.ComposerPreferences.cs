@@ -255,6 +255,8 @@ public partial class MainWindow
     {
         if (ActiveWorkspaceTab?.Page is BrowserTabView browser)
             browser.ComposerHidden = false;
+        else if (ActiveWorkspaceTab?.Page is WorkspaceStartView start)
+            start.ComposerHidden = false;
         RefreshWorkspace();
     }
 

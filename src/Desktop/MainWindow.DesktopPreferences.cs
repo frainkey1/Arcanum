@@ -427,5 +427,6 @@ public partial class MainWindow
         IntroductionStyle CodeIntroduction = IntroductionStyle.Workspace,
         IntroductionStyle WorkIntroduction = IntroductionStyle.Workspace,
         bool AppAutoUpdate = false, bool AppUpdateMonthly = false,
-        DateTimeOffset? AppUpdateCheck = null, string? LatestAppRelease = null);
+        DateTimeOffset? AppUpdateCheck = null, string? LatestAppRelease = null,
+        string[]? PinnedBrowserExtensions = null);
 }

@@ -4,25 +4,49 @@
              xmlns:local="clr-namespace:Arcanum.Desktop">
     <DockPanel Margin="9,8,9,9">
         <StackPanel DockPanel.Dock="Top">
-            <Grid>
-                <TextBox x:Name="WorkspaceInput" Style="{StaticResource AddressPill}" local:TypingAssist.IsTarget="True"
-                         ContextMenu="{StaticResource BrowserEditMenu}"
-                         AutomationProperties.Name="Search DuckDuckGo, search files, or enter a web address"
-                         TextChanged="Input_Changed" PreviewKeyDown="Input_KeyDown"/>
-                <TextBlock Text="Search DuckDuckGo, files, or enter a URL" Margin="12,0" VerticalAlignment="Center"
-                           Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" IsHitTestVisible="False">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Text, ElementName=WorkspaceInput}" Value="">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-            </Grid>
+            <DockPanel>
+                <Button x:Name="StartBrowserOptionsButton" DockPanel.Dock="Right" Content="⋯" Width="29" Padding="0"
+                        Margin="5,0,0,0" ToolTip="Browser options" AutomationProperties.Name="Browser options"
+                        Click="BrowserOptions_Click">
+                    <Button.ContextMenu>
+                        <ContextMenu x:Name="StartBrowserOptionsMenu" Placement="Custom" MinWidth="180"
+                                     AutomationProperties.Name="Browser options">
+                            <MenuItem Header="History" Click="BrowserHistory_Click"/>
+                            <MenuItem Header="Bookmarks" Click="BrowserBookmarks_Click"/>
+                            <MenuItem Header="Extensions…" Click="BrowserExtensions_Click"/>
+                            <Separator/>
+                            <MenuItem x:Name="StartComposerVisibilityItem" Header="Hide composer" Click="ComposerVisibility_Click"/>
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+                <Button DockPanel.Dock="Right" Content="☆" Width="29" Padding="0" Margin="5,0,0,0" FontSize="16"
+                        AutomationProperties.Name="Bookmark this page" IsEnabled="False"/>
+                <local:BrowserExtensionToolbar x:Name="ExtensionToolbar" DockPanel.Dock="Right"/>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button Content="‹" Width="22" Padding="0" Margin="0,0,2,0" AutomationProperties.Name="Back" IsEnabled="False"/>
+                    <Button Content="›" Width="22" Padding="0" Margin="0,0,2,0" AutomationProperties.Name="Forward" IsEnabled="False"/>
+                    <Button Content="↻" Width="23" Padding="0" Margin="0,0,3,0" AutomationProperties.Name="Reload" IsEnabled="False"/>
+                </StackPanel>
+                <Grid>
+                    <TextBox x:Name="WorkspaceInput" Style="{StaticResource AddressPill}" local:TypingAssist.IsTarget="True"
+                             ContextMenu="{StaticResource BrowserEditMenu}"
+                             AutomationProperties.Name="Search DuckDuckGo, search files, or enter a web address"
+                             TextChanged="Input_Changed" PreviewKeyDown="Input_KeyDown"/>
+                    <TextBlock Text="Search DuckDuckGo, files, or enter a URL" Margin="12,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" IsHitTestVisible="False">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=WorkspaceInput}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </DockPanel>
             <WrapPanel Margin="0,8,0,0">
                 <Button x:Name="WorkspaceTerminalButton" Content="Terminal" Padding="6,4" Margin="0,0,4,4" Click="Terminal_Click"/>
                 <Button Content="Choose file…" Padding="6,4" Margin="0,0,4,4" Click="ChooseFile_Click"/>

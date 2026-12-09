@@ -3,11 +3,14 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -20,7 +23,8 @@ using Microsoft.Web.WebView2.Wpf;
 
 internal static class DesktopChecks
 {
-    public static Task RunAsync(string runtime, string model, string scratch, bool browserOnly = false)
+    public static Task RunAsync(string runtime, string model, string scratch, bool browserOnly = false,
+        bool addressAndSidebarOnly = false)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -32,7 +36,7 @@ internal static class DesktopChecks
             // This harness supplies its own fixture-scoped windows and storage.
             app.Dispatcher.BeginInvoke(new Action(async () =>
             {
-                try { await ExerciseWindowAsync(runtime, model, scratch, browserOnly); }
+                try { await ExerciseWindowAsync(runtime, model, scratch, browserOnly, addressAndSidebarOnly); }
                 catch (Exception error) { failure = error; }
                 finally { app.Dispatcher.InvokeShutdown(); }
             }));
@@ -47,13 +51,20 @@ internal static class DesktopChecks
         return completion.Task.WaitAsync(TimeSpan.FromMinutes(3));
     }
 
-    private static async Task ExerciseWindowAsync(string runtime, string model, string scratch, bool browserOnly)
+    private static async Task ExerciseWindowAsync(string runtime, string model, string scratch, bool browserOnly,
+        bool addressAndSidebarOnly)
     {
         var directory = Path.Combine(scratch, $"control-check-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         var database = Path.Combine(directory, "chats.sqlite3");
         var preferences = Path.Combine(directory, "preferences.json");
         var store = new SqliteConversationStore(database);
+        if (addressAndSidebarOnly)
+        {
+            var conversation = store.CreateConversation();
+            var reply = store.BeginTurn(conversation.Id, "Test conversation", "Fixture");
+            store.SaveReply(reply with { Text = "Test reply", Status = ReplyStatus.Completed });
+        }
         Conversation? deleteTarget = null;
         var allowDelete = false;
         var window = Open(store);
@@ -61,6 +72,16 @@ internal static class DesktopChecks
         var composer = Find<TextBox>(window, "Composer");
         var cue = Find<TextBlock>(window, "ComposerCue");
         var status = window.ModelStatus;
+        if (addressAndSidebarOnly)
+        {
+            try
+            {
+                CheckAddressAndSidebar(window);
+                await CheckSuggestionTiersAsync(window);
+            }
+            finally { await CloseAsync(window); }
+            return;
+        }
         if (browserOnly)
         {
             try
@@ -649,6 +670,77 @@ internal static class DesktopChecks
         }
     }
 
+    private static void CheckAddressAndSidebar(Window window)
+    {
+        using var browser = new BrowserTabView(() => throw new InvalidOperationException("This check only needs the address bar."));
+        var address = (TextBox)browser.FindName("AddressBox");
+        address.Text = "https://example.com/a-page?q=test#section";
+        address.Select(8, 7);
+        var click = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+        {
+            RoutedEvent = Control.PreviewMouseDoubleClickEvent
+        };
+        address.RaiseEvent(click);
+        Require(click.Handled && address.SelectedText == address.Text, "Double-click should select the whole URL.");
+
+        var history = Find<ListBox>(window, "History");
+        var logo = Find<Viewbox>(window, "SidebarArcanumMark");
+        Require(history.Items.Count == 1 && logo.IsVisible && !logo.IsHitTestVisible,
+            "The sidebar logo should remain visible behind a populated history list.");
+        var search = Find<TextBox>(window, "HistorySearch");
+        search.Text = "no matching fixture";
+        Require(logo.IsVisible, "Filtering conversations should keep the sidebar logo visible.");
+        Console.WriteLine("Address double-click selection and sidebar logo checks passed.");
+    }
+
+    private static async Task CheckSuggestionTiersAsync(Window owner)
+    {
+        var reply = new TaskCompletionSource<string[]>();
+        var input = new TextBox();
+        var fixture = new Window { Owner = owner, Width = 360, Height = 120, Content = input };
+        Uri? opened = null;
+        string? searched = null;
+        var suggestions = new BrowserSearchSuggestions(input, BrowserTabView.IsPredictionQuery, query => searched = query,
+            (_, token) => reply.Task.WaitAsync(token),
+            prefix => prefix == "git" ? [new Uri("https://www.github.com/"), new Uri("https://github.com/frainkey1/Arcanum")] : [],
+            uri => opened = uri);
+        var list = (ListBox)typeof(BrowserSearchSuggestions).GetField("list", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(suggestions)!;
+        try
+        {
+            fixture.Show();
+            await UntilAsync(() => input.Focus() && input.IsKeyboardFocusWithin, () => "The suggestion fixture needs keyboard focus.");
+            input.Text = "git";
+            Require(Groups().SequenceEqual(new[] { ("Favorites", 2), ("Suggestions", 1) }),
+                $"Expected history first and no duplicate GitHub homepage. Found {string.Join(", ", Groups())}.");
+            Require(suggestions.HandleKey(Key.Down) && list.SelectedIndex == 0, "Down should start on the first favorite.");
+            var selected = list.SelectedItem;
+            reply.SetResult(["git commands"]);
+            await UntilAsync(() => list.Items.Count == 4, () => "DuckDuckGo results did not arrive.");
+            Require(Groups().SequenceEqual(new[] { ("Favorites", 2), ("Suggestions", 1), ("Searches", 1) }) &&
+                    ReferenceEquals(selected, list.SelectedItem),
+                "Searches should append after the site tiers without moving the selected row.");
+            Require(suggestions.HandleKey(Key.Enter) && opened?.Host == "www.github.com" && searched is null,
+                "Enter should open the selected favorite.");
+            input.Text = "you";
+            Require(Groups().SequenceEqual(new[] { ("Suggestions", 1) }),
+                "Known sites should appear without history and empty sections should be omitted.");
+            Require(suggestions.HandleKey(Key.Down) && suggestions.HandleKey(Key.Enter) && opened?.Host == "www.youtube.com",
+                "Enter should navigate to the selected general site.");
+            input.Text = "git";
+            await UntilAsync(() => list.Items.Count == 4, () => "The search tier did not reappear.");
+            for (var index = 0; index < list.Items.Count; index++)
+                Require(suggestions.HandleKey(Key.Down), "Down should move through suggestion rows without selecting headers.");
+            Require(suggestions.HandleKey(Key.Enter) && searched == "git commands",
+                "Enter on a Searches row should submit its DuckDuckGo query.");
+            Console.WriteLine("Address suggestions passed tier ordering, deduplication, stable selection, and keyboard submission.");
+        }
+        finally { fixture.Close(); }
+
+        (string, int)[] Groups() => list.Items.Groups?.Cast<CollectionViewGroup>()
+            .Select(group => ((string)group.Name, group.ItemCount)).ToArray() ?? [];
+    }
+
     private static void CheckSidebar(Window window, string? captureDirectory)
     {
         Require(window.FindName("HomeButton") is Button { IsVisible: true },
@@ -898,15 +990,46 @@ internal static class DesktopChecks
             var pages = Find<FrameworkElement>(window, "WorkspacePages");
             var launcher = Descendant<TextBox>(pages, "WorkspaceInput")!;
             launcher.Text = address;
+            var newTabOptions = Descendant<Button>(pages, "StartBrowserOptionsButton");
+            Require(Descendant<Button>(pages, "OpenExtensionsButton") is { IsVisible: true },
+                "New tab should expose the Extensions toolbar button.");
+            Require(newTabOptions is { IsVisible: true, ContextMenu: not null } &&
+                    Descendant<Button>(pages, "ComposerVisibilityButton") is null,
+                "New tab should have a browser options button in place of S/H.");
+            var newTabMenu = newTabOptions!.ContextMenu!;
+            Require(newTabMenu.Items.OfType<MenuItem>().Select(item => item.Header).Take(3)
+                    .SequenceEqual(new[] { "History", "Bookmarks", "Extensions…" }),
+                "The New tab browser menu should offer History, Bookmarks, and Extensions.");
+            SelectStartOption("Hide composer");
+            Require(!composer.IsVisible && composer.Text == "Keep this draft" && launcher.Text == address,
+                "New tab should hide the composer without changing the draft or address.");
+            SelectStartOption("Show composer");
+            Require(composer.IsVisible && composer.Text == "Keep this draft",
+                "New tab should restore the composer and its draft.");
+            SelectStartOption("Hide composer");
             PressEnter(launcher);
             await UntilAsync(() => Descendant<Button>(pages, "UseInChatButton") is { IsEnabled: true },
                 () => $"Browser fixture did not load. {Descendant<TextBlock>(pages, "BrowserStatus")?.Text}");
             var use = Descendant<Button>(pages, "UseInChatButton")!;
+            Require(!composer.IsVisible, "Opening a URL in the same tab should keep the composer hidden.");
             Require(Equals(use.Content, "Ask Arcanum"), "Browser tabs should offer Ask Arcanum.");
             var options = Descendant<Button>(pages, "BrowserOptionsButton");
+
+            void SelectStartOption(string label)
+            {
+                Click(newTabOptions);
+                var item = newTabMenu.Items.OfType<MenuItem>().SingleOrDefault(option => Equals(option.Header, label));
+                Require(newTabMenu.IsOpen && item is { IsEnabled: true }, $"The New tab menu should open and offer {label}.");
+                newTabMenu.IsOpen = false;
+                item!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, item));
+            }
+
             Require(options?.ContextMenu is not null, "Browser tabs should have an options menu.");
             Click(options!);
             var menu = options!.ContextMenu;
+            Require(menu.Items.OfType<MenuItem>().SingleOrDefault(item => item.Name == "InstallChromeStoreExtensionItem")
+                    is { Visibility: Visibility.Collapsed },
+                "Install from Chrome Web Store should be available only on an official listing.");
             Require(menu.IsOpen && menu.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Find in page")) &&
                     menu.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Take a screenshot…")),
                 "Browser options should open and offer Find in page and Take a screenshot.");
@@ -915,6 +1038,8 @@ internal static class DesktopChecks
             var pageTab = Descendant<BrowserTabView>(pages, "")!;
             Require(await pageTab.ReadPageAsync() is null && !webView.CoreWebView2.Settings.AreDevToolsEnabled,
                 "A browser tab should start without page reading or DevTools.");
+            await CheckBrowserSelectionMenuAsync(webView.CoreWebView2);
+            CheckBrowserTranslationDialog(window);
             pageTab.SetAccess(allowModel: true, allowDevTools: true);
             Require(await pageTab.ReadPageAsync() is { } page && page.Text.Contains("Unselected fixture content", StringComparison.Ordinal)
                     && webView.CoreWebView2.Settings.AreDevToolsEnabled,
@@ -941,6 +1066,8 @@ internal static class DesktopChecks
             var tabs = Find<ListBox>(window, "WorkspaceTabs");
             await UntilAsync(() => (tabs.SelectedItem as ListBoxItem)?.ToolTip as string == "Fixture source",
                 () => "The browser tab should show the page title.");
+            SelectOption("Show composer");
+            Require(composer.IsVisible, "The browser menu should restore the composer hidden from New tab.");
             SelectOption("Hide composer");
             Require(!composer.IsVisible && composer.Text == "Keep this draft", "Hiding the composer should preserve the draft.");
             Click(use);
@@ -953,10 +1080,13 @@ internal static class DesktopChecks
 
             var url = Descendant<TextBox>(pages, "AddressBox")!;
             Require(Descendant<Button>(pages, "NavigateButton") is null, "The browser address bar should navigate with Enter.");
-            url.Text = address + "second";
+            var secondAddress = address + "second?test=fixture#section";
+            url.Text = secondAddress;
             PressEnter(url);
             await UntilAsync(() => (tabs.SelectedItem as ListBoxItem)?.ToolTip as string == "Second fixture page",
                 () => "The browser address bar did not navigate.");
+            await UntilAsync(() => new BrowserAddressHistory(directory).Suggest(address).Any(uri => uri.AbsoluteUri == address + "second"),
+                () => "Successful WebView navigation should feed the local address suggestions.");
             var width = window.Width;
             window.Width = window.MinWidth;
             window.UpdateLayout();
@@ -979,22 +1109,67 @@ internal static class DesktopChecks
             SelectOption("Show composer");
             Require(composer.IsVisible, "The browser menu should restore the composer in full view.");
             Click(Find<Button>(window, "WorkspaceFullViewButton"));
+            await BrowserMediaChecks.RunAsync(pageTab, webView.CoreWebView2!);
+
+            var bookmark = Descendant<Button>(pages, "BookmarkPageButton")!;
+            Require(bookmark is { IsEnabled: true, Content: "☆" }, "The browser toolbar should offer a bookmark button.");
+            Require(Descendant<Button>(pages, "OpenExtensionsButton") is { IsVisible: true },
+                "A loaded browser tab should expose the Extensions toolbar button.");
+            Click(bookmark);
+            Require(Equals(bookmark.Content, "★"), "Saving a bookmark should update the toolbar star.");
+            UseLibraryDialog("History", dialog =>
+            {
+                var entries = Find<ListBox>(dialog, "Pages");
+                var second = entries.Items.OfType<BrowserLibraryEntry>().Single(entry => entry.Address == secondAddress);
+                Find<TextBox>(dialog, "FilterBox").Text = "Second fixture";
+                Require(entries.Items.Count == 1 && Equals(entries.SelectedItem, second),
+                    "History should filter by page title and preserve the full address.");
+                Click(Find<Button>(dialog, "OpenButton"));
+            });
+            await UntilAsync(() => url.Text == secondAddress && bookmark.IsEnabled && Equals(bookmark.Content, "☆"),
+                () => "The history entry did not reopen the exact visited page or update its bookmark state.");
+            UseLibraryDialog("Bookmarks", dialog =>
+            {
+                var entries = Find<ListBox>(dialog, "Pages");
+                Require(entries.Items.OfType<BrowserLibraryEntry>().Single().Address == address,
+                    "The bookmarks list should show the page saved from the toolbar.");
+                Click(Find<Button>(dialog, "OpenButton"));
+            });
+            await UntilAsync(() => url.Text == address && Equals(bookmark.Content, "★"),
+                () => "Picking a bookmark should reopen its page.");
+            UseLibraryDialog("Bookmarks", dialog =>
+            {
+                Click(Find<Button>(dialog, "RemoveButton"));
+                Require(Find<ListBox>(dialog, "Pages").Items.Count == 0 && Equals(bookmark.Content, "☆"),
+                    "Removing a bookmark from the list should refresh the toolbar.");
+            });
             var duckDuckGoStatus = Find<TextBlock>(window, "DuckDuckGoExtensionStatus");
             var uBlockStatus = Find<TextBlock>(window, "UBlockExtensionStatus");
+            Require(window.FindName("LoadBrowserExtensionButton") is Button,
+                "Browser settings should offer installation from an extension folder.");
             await UntilAsync(() => duckDuckGoStatus.Text.Length > 0 && uBlockStatus.Text.Length > 0,
                 () => Find<TextBlock>(window, "ExtensionOperationStatus").Text);
             if (duckDuckGoStatus.Text == "Available to install" && uBlockStatus.Text == "Available to install")
                 await CheckBrowserExtensionsAsync(window, webView.CoreWebView2!, directory);
             else
                 Console.WriteLine("Extension package check skipped because the bundles are missing. Run Prepare-BrowserExtensions.ps1.");
+            await CheckLocalBrowserExtensionAsync((MainWindow)window, webView.CoreWebView2!, directory);
+            if (Environment.GetEnvironmentVariable("ARCANUM_VERIFY_CHROME_STORE") == "1")
+            {
+                await CheckChromeStoreInstallAsync("enhancer-for-youtube", "ponfpcnoihfmfllpaingbgckeeldkhle",
+                    "Enhancer for YouTube", "#efyt-control-bar, .ytp-efyt-button");
+                await CheckChromeStoreInstallAsync("return-youtube-dislike", "gebbhagfogifgggkldgodflihgfeippi",
+                    "Return YouTube Dislike", "[data-ryd-video-id], .ryd-tooltip");
+            }
 
             var cookies = webView.CoreWebView2.CookieManager;
             var cookie = cookies.CreateCookie("localchat_fixture", "owned-test-cookie", new Uri(address).Host, "/");
             cookies.AddOrUpdateCookie(cookie);
             Require((await cookies.GetCookiesAsync(address)).Any(item => item.Name == "localchat_fixture"),
                 "A cookie must exist before the browser cleanup check.");
-            OpenProfileMenuItem(window, "Settings");
-            Click(Find<Button>(window, "BrowserSettingsButton"));
+            SelectOption("Extensions…");
+            Require(Find<FrameworkElement>(window, "BrowserSettingsView").IsVisible,
+                "The browser extensions menu should open the Browser settings page.");
             _ = window.Dispatcher.BeginInvoke(new Action(() =>
             {
                 var prompt = Application.Current.Windows.OfType<MessagePrompt>().Single();
@@ -1018,6 +1193,216 @@ internal static class DesktopChecks
                 menu.IsOpen = false;
                 item!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, item));
             }
+
+            async Task CheckChromeStoreInstallAsync(string slug, string id, string extensionName, string pageMarker)
+            {
+                var listing = $"https://chromewebstore.google.com/detail/{slug}/{id}";
+                var browser = webView.CoreWebView2!;
+                var browserStatus = Descendant<TextBlock>(pages, "BrowserStatus")!;
+                browser.Navigate(listing);
+                await UntilAsync(() => pageTab.ChromeStoreListingId == id && use.IsEnabled,
+                    () => $"The actual Chrome Web Store listing did not open. {browserStatus.Text}");
+                var command = menu.Items.OfType<MenuItem>().Single(item => item.Name == "InstallChromeStoreExtensionItem");
+                string? confirmation = null;
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(35));
+                var accept = AcceptVerifiedInstallAsync();
+                try
+                {
+                    SelectOption("Install from Chrome Web Store…");
+                    Require(command.Visibility == Visibility.Visible, "Store installation should be exposed on an official listing.");
+                    await accept;
+                    await UntilAsync(() => browserStatus.Text.StartsWith("Installed ", StringComparison.Ordinal),
+                        () => browserStatus.Text);
+                    Require(confirmation?.Contains("Chrome Web Store (verified)", StringComparison.Ordinal) == true,
+                        "The install confirmation should disclose the verified source.");
+                    var installed = (await browser.Profile.GetBrowserExtensionsAsync()).SingleOrDefault(extension => extension.Id == id);
+                    Require(installed is { IsEnabled: true },
+                        "The real signed extension should be installed under the original listing ID.");
+                    Require(installed!.Name.Contains(extensionName, StringComparison.OrdinalIgnoreCase),
+                        $"The extension name should match {extensionName}.");
+                    if (Environment.GetEnvironmentVariable("ARCANUM_VERIFY_YOUTUBE_EXTENSIONS") == "1")
+                        await CheckYouTubePageAsync(browser, extensionName, pageMarker);
+                    var root = Path.Combine(directory, "BrowserExtensions", "ChromeWebStore");
+                    var receipt = Path.Combine(directory, "BrowserExtensions", "local", id);
+                    var activeFolder = Path.Combine(root, File.ReadAllText(receipt));
+                    if (slug == "enhancer-for-youtube")
+                        await CheckEnhancerOptionsAsync(installed!.Name, id);
+                    if (slug == "return-youtube-dislike")
+                    {
+                        var legacyFolder = Path.Combine(root, id);
+                        var fixture = Path.Combine(directory, "old-store-package-fixture");
+                        CopyFixtureFiles(activeFolder, fixture);
+                        var manifestPath = Path.Combine(fixture, "manifest.json");
+                        var version = BrowserExtensionManifest.Read(fixture).Version;
+                        var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(manifestPath))!.AsObject();
+                        manifest["version"] = "0.0.0.1";
+                        File.WriteAllText(manifestPath, manifest.ToJsonString());
+                        await RemoveStoreExtensionAsync(installed!.Name, activeFolder);
+                        Directory.Move(fixture, legacyFolder);
+                        var legacy = await browser.Profile.AddBrowserExtensionAsync(legacyFolder);
+                        Require(legacy.Id == id, "The older store fixture should keep the original listing ID.");
+                        await legacy.EnableAsync(false);
+                        File.WriteAllText(receipt, id);
+
+                        await ((MainWindow)window).CheckChromeStoreUpdatesAsync(manual: false);
+                        Require(Directory.Exists(legacyFolder) && File.ReadAllText(receipt) == id &&
+                                (await browser.Profile.GetBrowserExtensionsAsync()).Single(extension => extension.Id == id)
+                                    is { IsEnabled: false },
+                            "Automatic updates should defer while an extension is disabled.");
+                        await legacy.EnableAsync(true);
+                        await ((MainWindow)window).CheckChromeStoreUpdatesAsync(manual: false);
+                        activeFolder = Path.Combine(root, File.ReadAllText(receipt));
+                        Require(!Directory.Exists(legacyFolder) && BrowserExtensionManifest.Read(activeFolder).Version == version,
+                            "Automatic updates should replace the legacy store package with the real signed newer version.");
+                        Require((await browser.Profile.GetBrowserExtensionsAsync()).Single(extension => extension.Id == id)
+                                is { IsEnabled: true },
+                            "The updated extension should remain enabled.");
+                        Console.WriteLine($"{extensionName} deferred updating while disabled and automatically updated a seeded older version to {version} once enabled.");
+                    }
+                    await RemoveStoreExtensionAsync(installed!.Name, activeFolder);
+                }
+                finally { timeout.Cancel(); }
+                browser.Navigate(address);
+                await UntilAsync(() => url.Text == address && use.IsEnabled, () => "The browser did not return to the local fixture.");
+                Console.WriteLine($"{extensionName} downloaded, verified, installed under its listing ID, and removed.");
+
+                async Task AcceptVerifiedInstallAsync()
+                {
+                    while (!timeout.IsCancellationRequested)
+                    {
+                        if (Application.Current.Windows.OfType<MessagePrompt>()
+                            .FirstOrDefault(prompt => prompt.Title == "Install browser extension" && prompt.IsVisible) is { } prompt)
+                        {
+                            confirmation = Find<TextBlock>(prompt, "PromptMessage").Text;
+                            var actions = Find<StackPanel>(prompt, "Actions");
+                            Click(actions.Children.OfType<Button>().Single(button => Equals(button.Content, "_OK")));
+                            return;
+                        }
+                        if (browserStatus.Text.StartsWith("Couldn’t install", StringComparison.Ordinal))
+                            throw new InvalidOperationException(browserStatus.Text);
+                        await Task.Delay(100);
+                    }
+                    throw new InvalidOperationException($"The store install prompt did not open. {browserStatus.Text}");
+                }
+
+                async Task RemoveStoreExtensionAsync(string name, string packageFolder)
+                {
+                    SelectOption("Extensions…");
+                    var load = Find<Button>(window, "LoadBrowserExtensionButton");
+                    await UntilAsync(() => load.IsEnabled, () => "Store extension settings did not load.");
+                    var remove = Find<StackPanel>(window, "LocalBrowserExtensions").Children.OfType<Border>()
+                        .SelectMany(card => ((StackPanel)card.Child).Children.OfType<WrapPanel>())
+                        .SelectMany(row => row.Children.OfType<Button>())
+                        .Single(button => AutomationProperties.GetName(button) == $"Remove {name}");
+                    Click(remove);
+                    await UntilAsync(() => load.IsEnabled, () => "The store extension removal did not finish.");
+                    Require(!(await browser.Profile.GetBrowserExtensionsAsync()).Any(extension => extension.Id == id) &&
+                            !Directory.Exists(packageFolder),
+                        "Removing an imported store extension should also remove its managed unpacked files.");
+                    Click(Find<Button>(window, "HomeButton"));
+                }
+            }
+
+            async Task CheckEnhancerOptionsAsync(string name, string id)
+            {
+                var toolbar = VisibleExtensionToolbar(window);
+                await SetToolbarPinAsync(toolbar, name, pinned: true);
+                var optionsButton = ToolbarShortcut(toolbar, $"Options for {name}");
+                Require(optionsButton is not null, "A pinned Enhancer shortcut should open its dedicated options page.");
+                var finish = InspectOptionsAsync();
+                Click(optionsButton!);
+                await finish;
+
+                async Task InspectOptionsAsync()
+                {
+                    await Task.Yield();
+                    var dialog = Application.Current.Windows.OfType<BrowserExtensionOptionsDialog>().SingleOrDefault();
+                    Require(dialog is not null, "Clicking the extension's Options button should open an options window.");
+                    try
+                    {
+                        var web = Find<WebView2>(dialog!, "OptionsPage");
+                        var source = $"chrome-extension://{id}/html/options.html";
+                        await UntilAsync(() => web.CoreWebView2?.Source == source &&
+                            web.CoreWebView2.DocumentTitle.Contains("Enhancer", StringComparison.OrdinalIgnoreCase) &&
+                            Find<TextBlock>(dialog!, "OptionsStatus").Text.Length == 0,
+                            () => "Enhancer options did not load under its extension origin.");
+                        Require(await web.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('input').length > 0") == "true",
+                            "Enhancer options should render its controls.");
+                        var outside = new Uri("https://example.com/");
+                        Require(!dialog!.AllowsTopLevelNavigation(outside) &&
+                                !dialog.AllowsTopLevelNavigation(new Uri($"chrome-extension://{id}/unlisted.html")),
+                            "The options navigation policy should reject both web origins and undeclared extension pages.");
+                        var requested = new TaskCompletionSource<bool>();
+                        web.CoreWebView2.NavigationStarting += (_, args) =>
+                        {
+                            if (args.Uri == outside.AbsoluteUri)
+                                requested.TrySetResult(args.Cancel);
+                        };
+                        web.CoreWebView2.Navigate(outside.AbsoluteUri);
+                        // Some runtimes block a web URL in this host before raising NavigationStarting.
+                        if (await Task.WhenAny(requested.Task, Task.Delay(1000)) == requested.Task)
+                            Require(await requested.Task, "An off-origin navigation reaching the host should be canceled.");
+                        Require(web.CoreWebView2.Source == source &&
+                                await web.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('input').length > 0") == "true",
+                            "Options windows should retain the original controls and extension origin.");
+                        Console.WriteLine("Enhancer’s official options page rendered with a scoped extension origin.");
+                    }
+                    finally { dialog!.Close(); }
+                }
+            }
+
+            static void CopyFixtureFiles(string source, string destination)
+            {
+                Directory.CreateDirectory(destination);
+                foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+                {
+                    var target = Path.Combine(destination, Path.GetRelativePath(source, file));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(file, target);
+                }
+            }
+
+            async Task CheckYouTubePageAsync(CoreWebView2 browser, string extensionName, string pageMarker)
+            {
+                browser.Navigate("https://www.youtube.com/watch?v=aqz-KE-bpKQ");
+                await UntilAsync(() => Uri.TryCreate(browser.Source, UriKind.Absolute, out var source) &&
+                    source.Host == "www.youtube.com" && source.AbsolutePath == "/watch" && use.IsEnabled,
+                    () => $"The public YouTube watch page did not load. {Descendant<TextBlock>(pages, "BrowserStatus")?.Text}");
+                var selector = JsonSerializer.Serialize(pageMarker);
+                var deadline = DateTime.UtcNow.AddSeconds(25);
+                while (DateTime.UtcNow < deadline)
+                {
+                    if (await browser.ExecuteScriptAsync($"Boolean(document.querySelector({selector}))") == "true")
+                    {
+                        Console.WriteLine($"{extensionName} rendered its controls on a public YouTube watch page.");
+                        return;
+                    }
+                    await Task.Delay(250);
+                }
+                throw new InvalidOperationException($"{extensionName} did not render its expected controls on the public YouTube watch page.");
+            }
+
+            void UseLibraryDialog(string label, Action<BrowserLibraryDialog> useDialog)
+            {
+                Exception? error = null;
+                var opened = false;
+                _ = window.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    var dialog = Application.Current.Windows.OfType<BrowserLibraryDialog>().SingleOrDefault();
+                    if (dialog is null)
+                        return;
+                    opened = true;
+                    try { useDialog(dialog); }
+                    catch (Exception e) { error = e; }
+                    finally
+                    {
+                        if (dialog.IsVisible)
+                            dialog.Close();
+                    }
+                }));
+                SelectOption(label);
+                Require(opened && error is null, $"The {label} dialog did not work as expected. {error}");
+            }
         }
         finally
         {
@@ -1040,7 +1425,7 @@ internal static class DesktopChecks
                     while (!string.IsNullOrEmpty(line));
                     if (request is null)
                         continue;
-                    var title = request.StartsWith("GET /second ", StringComparison.Ordinal) ? "Second fixture page" : "Fixture source";
+                    var title = request.StartsWith("GET /second", StringComparison.Ordinal) ? "Second fixture page" : "Fixture source";
                     var body = Encoding.UTF8.GetBytes($"""
                         <!doctype html><title>{title}</title><p id="excerpt">Selected fixture excerpt</p>
                         <p>Unselected fixture content</p>
@@ -1058,6 +1443,188 @@ internal static class DesktopChecks
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         }
+    }
+
+    private static async Task CheckBrowserSelectionMenuAsync(CoreWebView2 browser)
+    {
+        var completion = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void ObserveMenu(object? sender, CoreWebView2ContextMenuRequestedEventArgs args)
+        {
+            args.Handled = true;
+            if (args.ContextMenuTarget.HasSelection)
+                completion.TrySetResult(args.MenuItems.Select(item => item.Label).ToArray());
+        }
+
+        browser.ContextMenuRequested += ObserveMenu;
+        try
+        {
+            var points = await browser.ExecuteScriptAsync("""
+                (() => {
+                    const rect = window.getSelection().getRangeAt(0).getBoundingClientRect();
+                    return [rect.left + 5, rect.top + rect.height / 2];
+                })()
+                """);
+            var position = JsonSerializer.Deserialize<double[]>(points)!;
+            foreach (var type in new[] { "mousePressed", "mouseReleased" })
+            {
+                await browser.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                    JsonSerializer.Serialize(new { type, x = position[0], y = position[1], button = "right", clickCount = 1 }));
+            }
+            var items = await completion.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Require(items.Contains("Copy as plain text") && items.Contains("Read selection aloud") &&
+                    items.Contains("Translate selection…"),
+                "The page selection menu should support plain copy, speech, and translation.");
+        }
+        finally { browser.ContextMenuRequested -= ObserveMenu; }
+    }
+
+    private static void CheckBrowserTranslationDialog(Window owner)
+    {
+        const string source = "Selected fixture excerpt";
+        const string translated = "Passage sélectionné";
+        var dialog = new BrowserTranslationDialog(owner, source, (text, language, _) =>
+        {
+            Require(text == source && language == "French", "Translation should receive only the source selection and chosen language.");
+            return Task.FromResult(translated);
+        });
+        Exception? failure = null;
+        _ = owner.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            try
+            {
+                Find<ComboBox>(dialog, "TargetLanguage").SelectedItem = "French";
+                Click(Find<Button>(dialog, "Translate"));
+                Require(Find<TextBox>(dialog, "TranslatedText").Text == translated &&
+                        Find<Button>(dialog, "CopyTranslation").IsEnabled,
+                    "The translation should appear as copyable text in the dialog.");
+            }
+            catch (Exception error) { failure = error; }
+            finally { dialog.Close(); }
+        }));
+        dialog.ShowDialog();
+        if (failure is not null)
+            throw new InvalidOperationException("The translation dialog did not complete.", failure);
+    }
+
+    private static async Task CheckLocalBrowserExtensionAsync(MainWindow window, CoreWebView2 browser, string directory)
+    {
+        const string name = "Arcanum extension fixture";
+        var folder = Directory.CreateDirectory(Path.Combine(directory, "extension-fixture")).FullName;
+        File.WriteAllText(Path.Combine(folder, "manifest.json"), """
+            {
+              "manifest_version": 3,
+              "name": "Arcanum extension fixture",
+              "version": "1.0",
+              "content_scripts": [{ "matches": ["http://127.0.0.1/*"], "js": ["fixture.js"] }]
+            }
+            """);
+        File.WriteAllText(Path.Combine(folder, "fixture.js"), "document.documentElement.dataset.arcanumExtension = 'running';");
+        var layoutExtension = Directory.CreateDirectory(Path.Combine(directory, "layout-extension-fixture")).FullName;
+        File.WriteAllText(Path.Combine(layoutExtension, "manifest.json"), """
+            {
+              "manifest_version": 3,
+              "name": "Layout fixture",
+              "version": "1.0",
+              "chrome_url_overrides": { "newtab": "page.html" }
+            }
+            """);
+
+        OpenProfileMenuItem(window, "Settings");
+        Click(Find<Button>(window, "BrowserSettingsButton"));
+        var load = Find<Button>(window, "LoadBrowserExtensionButton");
+        var status = Find<TextBlock>(window, "ExtensionOperationStatus");
+        var cards = Find<StackPanel>(window, "LocalBrowserExtensions");
+        await UntilAsync(() => load.IsEnabled, () => status.Text);
+        await window.InstallBrowserExtensionAsync(layoutExtension);
+        Require(status.Text.Contains("browser layout", StringComparison.Ordinal) &&
+                !(await browser.Profile.GetBrowserExtensionsAsync()).Any(extension => extension.Name == "Layout fixture"),
+            "A browser layout override should be rejected before installation.");
+        await window.InstallBrowserExtensionAsync(folder);
+        var installed = (await browser.Profile.GetBrowserExtensionsAsync()).SingleOrDefault(extension => extension.Name == name);
+        Require(installed is { IsEnabled: true },
+            $"The local extension should be enabled on the shared browser profile. {status.Text}");
+        Click(Find<Button>(window, "HomeButton"));
+        browser.Reload();
+        var ran = false;
+        var until = DateTime.UtcNow.AddSeconds(10);
+        while (!ran && DateTime.UtcNow < until)
+        {
+            ran = await browser.ExecuteScriptAsync("document.documentElement.dataset.arcanumExtension") == "\"running\"";
+            if (!ran)
+                await Task.Delay(100);
+        }
+        Require(ran, "An installed content script should run on an ordinary browser tab.");
+
+        var toolbar = VisibleExtensionToolbar(window);
+        await SetToolbarPinAsync(toolbar, name, pinned: true);
+        Require(ToolbarShortcut(toolbar, $"Manage {name}") is not null &&
+                SavedPins().Single() == installed!.Id, "Pinning should add a shortcut and persist the installed extension ID.");
+        Click(Find<Button>(window, "NewWorkspaceTabButton"));
+        await UntilAsync(() => FindVisibleExtensionToolbar(window) is { } fresh &&
+                fresh != toolbar && ToolbarShortcut(fresh, $"Manage {name}") is not null,
+            () => "A fresh New tab did not inherit the extension pin.");
+        await SetToolbarPinAsync(VisibleExtensionToolbar(window), name, pinned: false);
+        CloseWorkspaceTab(window);
+        Require(ToolbarShortcut(toolbar, $"Manage {name}") is null && SavedPins().Length == 0,
+            "Unpinning in New tab should update the existing tab and persisted preferences.");
+        await SetToolbarPinAsync(toolbar, name, pinned: true);
+        Click(ToolbarShortcut(toolbar, $"Manage {name}")!);
+        Require(Find<FrameworkElement>(window, "BrowserSettingsView").IsVisible,
+            "A shortcut without dedicated Options should open Browser settings.");
+        await UntilAsync(() => load.IsEnabled, () => status.Text);
+        Click(FindCommand("Disable"));
+        await UntilAsync(() => load.IsEnabled && cards.Children.OfType<Border>()
+                .SelectMany(card => ((StackPanel)card.Child).Children.OfType<WrapPanel>())
+                .SelectMany(row => row.Children.OfType<Button>())
+                .Any(button => AutomationProperties.GetName(button) == $"Enable {name}"),
+            () => status.Text);
+        Require((await browser.Profile.GetBrowserExtensionsAsync()).Any(extension => extension.Name == name && !extension.IsEnabled),
+            "The installed extension should be disableable in Settings.");
+        Click(FindCommand("Remove"));
+        await UntilAsync(() => load.IsEnabled, () => status.Text);
+        var remaining = await browser.Profile.GetBrowserExtensionsAsync();
+        Require(!remaining.Any(extension => extension.Name == name) && cards.Children.Count == 0 && SavedPins().Length == 0,
+            $"Removing the extension should clear the browser profile and its card. Remaining: {string.Join(", ", remaining.Select(extension => extension.Name))}. Cards: {cards.Children.Count}. {status.Text}");
+        Click(Find<Button>(window, "HomeButton"));
+        Console.WriteLine("Local browser extensions passed install, pin, cross-tab pin synchronization, persistence, disable, and removal.");
+
+        string[] SavedPins()
+        {
+            using var preferences = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "preferences.json")));
+            return preferences.RootElement.GetProperty("Desktop").GetProperty("PinnedBrowserExtensions")
+                .EnumerateArray().Select(pin => pin.GetString()!).ToArray();
+        }
+
+        Button FindCommand(string label) => cards.Children.OfType<Border>().SelectMany(card =>
+                ((StackPanel)card.Child).Children.OfType<WrapPanel>().SelectMany(row => row.Children.OfType<Button>()))
+            .Single(button => AutomationProperties.GetName(button) == $"{label} {name}");
+    }
+
+    private static BrowserExtensionToolbar VisibleExtensionToolbar(Window window) =>
+        FindVisibleExtensionToolbar(window) ?? throw new InvalidOperationException("No browser toolbar is visible.");
+
+    private static BrowserExtensionToolbar? FindVisibleExtensionToolbar(Window window) =>
+        Find<Grid>(window, "WorkspacePages").Children.OfType<FrameworkElement>()
+            .Where(page => page.IsVisible)
+            .Select(page => Descendant<BrowserExtensionToolbar>(page, "ExtensionToolbar"))
+            .OfType<BrowserExtensionToolbar>().SingleOrDefault();
+
+    private static Button? ToolbarShortcut(BrowserExtensionToolbar toolbar, string label) =>
+        toolbar.PinnedExtensions.Children.OfType<Button>()
+            .SingleOrDefault(button => AutomationProperties.GetName(button) == label);
+
+    private static async Task SetToolbarPinAsync(BrowserExtensionToolbar toolbar, string name, bool pinned)
+    {
+        Click(toolbar.OpenExtensionsButton);
+        Require(toolbar.ExtensionsPopup.IsOpen, "The puzzle-piece button should open the extensions list.");
+        var label = $"{(pinned ? "Pin" : "Unpin")} {name}";
+        Button? command = null;
+        await UntilAsync(() => (command = toolbar.ExtensionRows.Children.OfType<DockPanel>()
+                .SelectMany(row => row.Children.OfType<Button>())
+                .SingleOrDefault(button => AutomationProperties.GetName(button) == label)) is not null,
+            () => $"The Extensions list does not offer {label}.");
+        Click(command!);
+        toolbar.ExtensionsPopup.IsOpen = false;
     }
 
     private static async Task CheckBrowserExtensionsAsync(Window window, CoreWebView2 browser, string directory)

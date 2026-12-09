@@ -8,7 +8,7 @@ Local Windows chat with a WPF desktop, SQLite history, and llama.cpp GGUF infere
 
 **You only need the main Windows ZIP to install Arcanum.** The Stable Diffusion pack is optional, and Arcanum downloads the app-only update ZIP itself when an update is available.
 
-1. Download [Arcanum-1.0.0-win-x64.zip](https://github.com/frainkey1/Arcanum/releases/download/v1.0.0/Arcanum-1.0.0-win-x64.zip) for Windows x64.
+1. Download [Arcanum-1.0.1-win-x64.zip](https://github.com/frainkey1/Arcanum/releases/download/v1.0.1/Arcanum-1.0.1-win-x64.zip) for Windows x64.
 2. Right-click the ZIP, choose **Extract All…**, and pick a folder you can write to. Open `Arcanum.exe` from the extracted folder. Keep the `app`, `runtime`, and `licenses` folders beside it.
 3. In Arcanum, go to **Settings → Model Library**. Use **Explore Models** to download a compatible chat model, or choose **Link GGUF…** on the **Library** tab to add one you already have. Then select your model in Arc Chat.
 
@@ -52,9 +52,13 @@ Use **Show tabs** at the right of the chat header or press **Ctrl+T** to open th
 
 Web tabs use the installed Microsoft Edge WebView2 Runtime and store browser data in the app's data folder. Select text on a page and choose **Ask Arcanum** from the toolbar or the right-click menu to add the excerpt, title, and URL to the editable draft. Type your question and send it from the composer. Local chat and file previews work offline. [WebView2 for WPF](https://learn.microsoft.com/en-us/microsoft-edge/webview2/get-started/wpf)
 
-Open **Browser options** beside the address field to find text, print, change page zoom, save the visible page as a PNG, or hide and show the composer for the current tab.
+Both **New tab** and loaded pages have a browser toolbar. Use **Browser options** to open website History and Bookmarks or show and hide the composer for the current tab. The star beside the address bar saves the current page. On a loaded page, the menu also offers Find, Print, Zoom, screenshots, and a volume boost for a supported media player.
 
-Open **Settings → Browser** to install, enable, disable, or remove DuckDuckGo Search & Tracker Protection and uBlock Origin Lite. Reload open pages after changing an extension. The extensions share Arcanum's browser profile and have no toolbar icons. Settings manages installation and enablement. The extensions' own popups are unavailable in the browser.
+Address suggestions put browsing history first, followed by built-in website matches and optional DuckDuckGo search predictions. Double-click the address in a loaded tab to select the full URL. Right-click selected text to copy it as plain text, read it aloud with Windows voices, or translate it with a configured local model. If Internet Download Manager is installed, right-click an HTTP(S) link to send it to IDM.
+
+Open **Settings → Browser** to install from the Chrome Web Store, load a compatible unpacked Manifest V3 extension, or manage the bundled DuckDuckGo Search & Tracker Protection and uBlock Origin Lite packages. On a Chrome Web Store listing, choose **Browser options → Install from Chrome Web Store…** to review permissions and install the signed package. Arcanum checks enabled store imports for updates and asks for approval when requested access expands. **Check for extension updates** runs a manual check.
+
+The **Extensions** puzzle piece lists installed extensions and lets you pin shortcuts beside the address bar. A pinned shortcut opens the extension's dedicated options page when available, or its Browser settings controls. Extensions share Arcanum's browser profile. Reload open pages after changing an extension. Chrome-style extension popups are unavailable in WebView2.
 
 The publisher includes pinned, checksum-verified Chromium packages from [DuckDuckGo](https://github.com/duckduckgo/duckduckgo-privacy-extension/releases/tag/2026.12.4) and [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home/releases/tag/2026.1204.2038). Installation from Settings uses those local packages.
 

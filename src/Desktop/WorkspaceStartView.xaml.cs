@@ -12,22 +12,46 @@ internal partial class WorkspaceStartView : UserControl
     private readonly Action<Uri> openAddress;
     private readonly Action<string> openFile;
     private readonly Action<Button> openTeam;
-    private readonly Action? openTerminal;
+    private readonly Action openTerminal;
+    private readonly BrowserAddressHistory addressHistory;
+    private readonly BrowserBookmarks bookmarks;
     private readonly BrowserSearchSuggestions searchSuggestions;
     private FileMatch[] files = [];
     private bool indexed;
+    private bool composerHidden;
 
-    public WorkspaceStartView(Action<Uri> openAddress, Action<string> openFile, Action<Button> openTeam, Action? openTerminal = null)
+    public bool ComposerHidden
+    {
+        get => composerHidden;
+        set
+        {
+            composerHidden = value;
+            StartComposerVisibilityItem.Header = value ? "Show composer" : "Hide composer";
+        }
+    }
+
+    public event Action? ComposerVisibilityChanged;
+    public event Action? ExtensionsRequested;
+
+    public WorkspaceStartView(Action<Uri> openAddress, Action<string> openFile, Action<Button> openTeam,
+        Action openTerminal, BrowserAddressHistory addressHistory, BrowserBookmarks bookmarks)
     {
         this.openAddress = openAddress;
         this.openFile = openFile;
         this.openTeam = openTeam;
         this.openTerminal = openTerminal;
+        this.addressHistory = addressHistory;
+        this.bookmarks = bookmarks;
         InitializeComponent();
+        StartBrowserOptionsMenu.CustomPopupPlacementCallback = BrowserTabView.PlaceBrowserMenu;
         searchSuggestions = new BrowserSearchSuggestions(WorkspaceInput,
-            query => !indexed && !CanPreview(query) && BrowserTabView.IsPredictionQuery(query),
-            query => openAddress(BrowserTabView.CreateSearchAddress(query)));
+            query => CanSuggestWeb(query) && BrowserTabView.IsPredictionQuery(query),
+            query => openAddress(BrowserTabView.CreateSearchAddress(query)),
+            localAddresses: addressHistory.Suggest,
+            openAddress: openAddress, canSuggestSites: CanSuggestWeb);
     }
+
+    private bool CanSuggestWeb(string query) => !indexed && !CanPreview(query);
 
     public void FocusInput() => WorkspaceInput.Focus();
 
@@ -37,7 +61,38 @@ internal partial class WorkspaceStartView : UserControl
         WorkspaceInput.Clear();
     }
 
-    private void Terminal_Click(object sender, RoutedEventArgs e) => openTerminal?.Invoke();
+    private void Terminal_Click(object sender, RoutedEventArgs e) => openTerminal();
+
+    private void BrowserOptions_Click(object sender, RoutedEventArgs e)
+    {
+        searchSuggestions.Dismiss();
+        StartBrowserOptionsMenu.PlacementTarget = StartBrowserOptionsButton;
+        StartBrowserOptionsMenu.IsOpen = !StartBrowserOptionsMenu.IsOpen;
+    }
+
+    private void BrowserHistory_Click(object sender, RoutedEventArgs e) =>
+        OpenLibrary("History", addressHistory.GetRecent);
+
+    private void BrowserBookmarks_Click(object sender, RoutedEventArgs e) =>
+        OpenLibrary("Bookmarks", bookmarks.GetRecent, bookmarks.Remove);
+
+    private void BrowserExtensions_Click(object sender, RoutedEventArgs e) => ExtensionsRequested?.Invoke();
+
+    private void OpenLibrary(string title, Func<IReadOnlyList<BrowserLibraryEntry>> getPages, Func<Uri, bool>? remove = null)
+    {
+        if (Window.GetWindow(this) is not { } owner)
+            return;
+        StartBrowserOptionsMenu.IsOpen = false;
+        var dialog = new BrowserLibraryDialog(owner, title, getPages, remove);
+        if (dialog.ShowDialog() == true && dialog.SelectedAddress is { } address)
+            openAddress(address);
+    }
+
+    private void ComposerVisibility_Click(object sender, RoutedEventArgs e)
+    {
+        ComposerHidden = !ComposerHidden;
+        ComposerVisibilityChanged?.Invoke();
+    }
 
     private void TeamWorkspace_Click(object sender, RoutedEventArgs e)
     {

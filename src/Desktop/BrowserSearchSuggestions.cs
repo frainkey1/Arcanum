@@ -1,9 +1,11 @@
+using System.Collections.ObjectModel;
 using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 
 namespace Arcanum.Desktop;
@@ -26,19 +28,33 @@ internal sealed class BrowserSearchSuggestions
     private readonly Func<string, bool> isSearch;
     private readonly Action<string> submit;
     private readonly Func<string, CancellationToken, Task<string[]>> fetch;
+    private readonly Func<string, IReadOnlyList<Uri>>? localAddresses;
+    private readonly Func<string, bool>? canSuggestSites;
+    private readonly Action<Uri>? openAddress;
     private readonly Popup popup;
     private readonly ListBox list;
+    private readonly ObservableCollection<Suggestion> suggestions = [];
     private CancellationTokenSource? pending;
+    private bool settingText;
+    private sealed record Suggestion(string Section, string Text, Uri? Address = null);
 
     public BrowserSearchSuggestions(TextBox input, Func<string, bool> isSearch, Action<string> submit,
-        Func<string, CancellationToken, Task<string[]>>? fetch = null)
+        Func<string, CancellationToken, Task<string[]>>? fetch = null,
+        Func<string, IReadOnlyList<Uri>>? localAddresses = null, Action<Uri>? openAddress = null,
+        Func<string, bool>? canSuggestSites = null)
     {
         this.input = input;
         this.isSearch = isSearch;
         this.submit = submit;
         this.fetch = fetch ?? FetchAsync;
-        list = new ListBox { Focusable = false, MaxHeight = 240, BorderThickness = new Thickness(0) };
-        AutomationProperties.SetName(list, "DuckDuckGo search suggestions");
+        this.localAddresses = localAddresses;
+        this.canSuggestSites = canSuggestSites;
+        this.openAddress = openAddress;
+        list = new ListBox { Focusable = false, MaxHeight = 240, BorderThickness = new Thickness(0),
+            DisplayMemberPath = nameof(Suggestion.Text), ItemsSource = suggestions };
+        CollectionViewSource.GetDefaultView(suggestions).GroupDescriptions.Add(new PropertyGroupDescription(nameof(Suggestion.Section)));
+        list.GroupStyle.Add(new GroupStyle { HeaderTemplate = (DataTemplate)input.FindResource("BrowserSuggestionHeader") });
+        AutomationProperties.SetName(list, openAddress is null ? "DuckDuckGo search suggestions" : "Address and search suggestions");
         list.SetResourceReference(Control.BackgroundProperty, "Panel");
         list.SetResourceReference(Control.ForegroundProperty, "Text");
         list.SetResourceReference(ItemsControl.ItemContainerStyleProperty, "RoundedListBoxItem");
@@ -67,7 +83,7 @@ internal sealed class BrowserSearchSuggestions
         list.PreviewMouseLeftButtonUp += (_, args) =>
         {
             if (args.OriginalSource is DependencyObject source &&
-                ItemsControl.ContainerFromElement(list, source) is ListBoxItem { Content: string value })
+                ItemsControl.ContainerFromElement(list, source) is ListBoxItem { Content: Suggestion value })
             {
                 args.Handled = true;
                 Submit(value);
@@ -101,7 +117,7 @@ internal sealed class BrowserSearchSuggestions
         }
         if (key != Key.Enter)
             return false;
-        if (popup.IsOpen && list.SelectedItem is string value)
+        if (popup.IsOpen && list.SelectedItem is Suggestion value)
         {
             Submit(value);
             return true;
@@ -110,17 +126,30 @@ internal sealed class BrowserSearchSuggestions
         return false;
     }
 
-    private void Submit(string value)
+    private void Submit(Suggestion value)
     {
         Dismiss();
-        submit(value);
+        if (value.Address is { } address)
+            openAddress?.Invoke(address);
+        else
+            submit(value.Text);
     }
 
     private async void TextChanged(object sender, TextChangedEventArgs args)
     {
         Dismiss();
         var query = input.Text.Trim();
-        if (!CanSuggest(query))
+        if (settingText || !CanShow(query))
+            return;
+
+        if (openAddress is not null && canSuggestSites?.Invoke(query) is not false)
+        {
+            var history = localAddresses?.Invoke(query) ?? [];
+            AddSuggestions(history.Select(uri => new Suggestion("Favorites", uri.AbsoluteUri, uri))
+                .Concat(BrowserSiteSuggestions.Match(query, history)
+                    .Select(site => new Suggestion("Suggestions", $"{site.Title}  ·  {site.Address.Host}", site.Address))));
+        }
+        if (!CanFetch(query))
             return;
 
         using var request = new CancellationTokenSource();
@@ -128,14 +157,12 @@ internal sealed class BrowserSearchSuggestions
         try
         {
             await Task.Delay(275, request.Token);
-            if (!CanSuggest(query))
+            if (!CanFetch(query))
                 return;
             var results = await fetch(query, request.Token);
-            if (request.IsCancellationRequested || !CanSuggest(query) || results.Length == 0)
+            if (request.IsCancellationRequested || !CanFetch(query) || results.Length == 0)
                 return;
-            list.ItemsSource = results;
-            list.SelectedIndex = -1;
-            popup.IsOpen = true;
+            AddSuggestions(results.Select(result => new Suggestion("Searches", result)));
         }
         catch (Exception error) when (error is OperationCanceledException or HttpRequestException or JsonException)
         {
@@ -148,10 +175,27 @@ internal sealed class BrowserSearchSuggestions
         }
     }
 
-    private bool CanSuggest(string query) =>
-        (bool)input.GetValue(IsEnabledProperty) && input.IsKeyboardFocusWithin &&
-        input.ContextMenu?.IsOpen != true && query.Length is >= 3 and <= 160 &&
-        input.Text.Trim() == query && isSearch(query);
+    private bool CanShow(string query) => input.IsKeyboardFocusWithin &&
+        input.ContextMenu?.IsOpen != true && query.Length is >= 2 and <= 512 && input.Text.Trim() == query;
+
+    private bool CanFetch(string query) => CanShow(query) && (bool)input.GetValue(IsEnabledProperty) &&
+        query.Length is >= 3 and <= 160 && isSearch(query);
+
+    private void AddSuggestions(IEnumerable<Suggestion> items)
+    {
+        foreach (var item in items)
+            suggestions.Add(item);
+        if (suggestions.Count > 0)
+            popup.IsOpen = true;
+    }
+
+    internal void SetAddressText(string text)
+    {
+        Dismiss();
+        settingText = true;
+        try { input.Text = text; }
+        finally { settingText = false; }
+    }
 
     public void Dismiss()
     {
@@ -159,7 +203,7 @@ internal sealed class BrowserSearchSuggestions
         pending = null;
         request?.Cancel();
         popup.IsOpen = false;
-        list.ItemsSource = null;
+        suggestions.Clear();
     }
 
     internal static async Task<string[]> FetchAsync(string query, CancellationToken token)

@@ -1,0 +1,29 @@
+<Window x:Class="Arcanum.Desktop.BrowserTranslationDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal" Title="Translate selection" Width="570" Height="400" MinHeight="310" MinWidth="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}" FontSize="14">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,12">
+            <Label Content="Translate to" Target="{Binding ElementName=TargetLanguage}" Foreground="{DynamicResource Text}"
+                   VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <ComboBox x:Name="TargetLanguage" AutomationProperties.Name="Target language"/>
+        </DockPanel>
+        <TextBox x:Name="TranslatedText" Grid.Row="1" AcceptsReturn="True" TextWrapping="Wrap" IsReadOnly="True"
+                 VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Translation"/>
+        <TextBlock x:Name="Status" Grid.Row="2" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="2,8,0,8"
+                   AutomationProperties.LiveSetting="Polite"/>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="CopyTranslation" Content="Copy" Click="Copy_Click" IsEnabled="False" Margin="0,0,8,0"/>
+            <Button Content="Close" IsCancel="True" Margin="0,0,8,0"/>
+            <Button x:Name="Translate" Content="Translate" Click="Translate_Click" IsDefault="True"/>
+        </StackPanel>
+    </Grid>
+</Window>

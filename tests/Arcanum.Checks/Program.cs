@@ -173,6 +173,12 @@ if (args is ["--chat-image-desktop", var imageRuntime, var imageTextModel, var i
     return;
 }
 
+if (args is ["--address-and-sidebar", var interfaceScratch])
+{
+    await DesktopChecks.RunAsync(Path.Combine(interfaceScratch, "runtime"), "", interfaceScratch, addressAndSidebarOnly: true);
+    return;
+}
+
 if (args is ["--browser-workspace-desktop", var browserRuntime, var browserModel, var browserScratch])
 {
     await DesktopChecks.RunAsync(browserRuntime, browserModel, browserScratch, browserOnly: true);
@@ -340,6 +346,8 @@ try
 {
     ChatImageChecks.CheckPackFolder(directory);
     await ModelLibraryChecks.RunAsync(directory);
+    BrowserAddressChecks.Run(directory);
+    ChromeStorePackageChecks.Run();
     await MediaGenerationChecks.RunAsync(directory);
     VoiceChecks.Run();
     await RuntimePackChecks.RunAsync(directory);

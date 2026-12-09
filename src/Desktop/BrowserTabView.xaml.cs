@@ -4,7 +4,6 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Microsoft.Web.WebView2.Core;
 
@@ -14,26 +13,35 @@ internal partial class BrowserTabView : UserControl, IDisposable
 {
     private readonly Func<Task<CoreWebView2Environment>> getEnvironment;
     private readonly BrowserSearchSuggestions searchSuggestions;
+    private readonly BrowserAddressHistory? addressHistory;
+    private readonly BrowserBookmarks? bookmarks;
     private bool disposed;
     private bool reading;
     private bool modelAccess;
     private bool devTools;
     private bool pageReady;
+    private bool pageHistoryReady;
     private int navigationVersion;
     private ulong currentNavigation;
     private CoreWebView2ContextMenuItem? askContextMenuItem;
 
-    public BrowserTabView(Func<Task<CoreWebView2Environment>> getEnvironment)
+    public BrowserTabView(Func<Task<CoreWebView2Environment>> getEnvironment, BrowserAddressHistory? history = null,
+        BrowserBookmarks? bookmarks = null)
     {
         this.getEnvironment = getEnvironment;
+        addressHistory = history;
+        this.bookmarks = bookmarks;
         InitializeComponent();
-        searchSuggestions = new BrowserSearchSuggestions(AddressBox, IsPredictionQuery,
-            query => WebPage.CoreWebView2?.Navigate(CreateSearchAddress(query).AbsoluteUri));
-        BrowserOptionsMenu.CustomPopupPlacementCallback = (menu, button, _) =>
-        [
-            new CustomPopupPlacement(new Point(button.Width - menu.Width, button.Height + 4), PopupPrimaryAxis.Vertical),
-            new CustomPopupPlacement(new Point(button.Width - menu.Width, -menu.Height - 4), PopupPrimaryAxis.Vertical)
-        ];
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible)
+                StopSelectionSpeech();
+        };
+        if (bookmarks is not null)
+            bookmarks.Changed += UpdateBookmarkButton;
+        searchSuggestions = new BrowserSearchSuggestions(AddressBox, IsPredictionQuery, query => Navigate(CreateSearchAddress(query)),
+            localAddresses: history is null ? null : history.Suggest, openAddress: Navigate);
+        BrowserOptionsMenu.CustomPopupPlacementCallback = PlaceBrowserMenu;
     }
 
     public event Action<string>? TitleChanged;
@@ -77,7 +85,8 @@ internal partial class BrowserTabView : UserControl, IDisposable
         return GetSearchQuery(input) is { } query ? CreateSearchAddress(query) : null;
     }
 
-    internal static bool IsPredictionQuery(string input) => !input.Contains('/') &&
+    internal static bool IsPredictionQuery(string input) => input.IndexOfAny(['/', '?', '#', '@']) < 0 &&
+        (input.Any(char.IsWhiteSpace) || !input.Contains('.')) &&
         !TryGetAddress(input, out _) && GetSearchQuery(input) is not null;
 
     internal static Uri CreateSearchAddress(string query) =>
@@ -95,13 +104,13 @@ internal partial class BrowserTabView : UserControl, IDisposable
         return query;
     }
 
-    private static bool IsWebAddress(Uri uri) =>
+    internal static bool IsWebAddress(Uri uri) =>
         uri.Scheme is "http" or "https" && uri.Host.Length > 0 && uri.UserInfo.Length == 0 &&
         !uri.OriginalString.Contains('\\');
 
     public async void Open(Uri address)
     {
-        AddressBox.Text = address.AbsoluteUri;
+        searchSuggestions.SetAddressText(address.AbsoluteUri);
         ShowStatus("Starting browser…");
         try
         {
@@ -115,18 +124,7 @@ internal partial class BrowserTabView : UserControl, IDisposable
             browser.Settings.AreHostObjectsAllowed = false;
             browser.Settings.IsWebMessageEnabled = false;
             browser.Settings.AreDevToolsEnabled = devTools;
-            browser.ContextMenuRequested += (_, args) =>
-            {
-                if (!pageReady || !args.ContextMenuTarget.HasSelection)
-                    return;
-                if (askContextMenuItem is null)
-                {
-                    askContextMenuItem = browser.Environment.CreateContextMenuItem("Ask Arcanum", null,
-                        CoreWebView2ContextMenuItemKind.Command);
-                    askContextMenuItem.CustomItemSelected += async (_, _) => await AskAboutSelectionAsync();
-                }
-                args.MenuItems.Insert(0, askContextMenuItem);
-            };
+            browser.ContextMenuRequested += (_, args) => AddBrowserSelectionCommands(browser, args);
             browser.NavigationStarting += (_, args) =>
             {
                 if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var next) || !IsWebAddress(next))
@@ -135,9 +133,11 @@ internal partial class BrowserTabView : UserControl, IDisposable
                     ShowStatus("This tab opens HTTP and HTTPS addresses.");
                     return;
                 }
+                StopSelectionSpeech();
                 currentNavigation = args.NavigationId;
                 navigationVersion++;
                 pageReady = false;
+                pageHistoryReady = false;
                 UpdateNavigation();
                 ShowStatus("Loading…");
             };
@@ -146,10 +146,19 @@ internal partial class BrowserTabView : UserControl, IDisposable
                 if (args.NavigationId != currentNavigation)
                     return;
                 pageReady = args.IsSuccess;
+                pageHistoryReady = args.IsSuccess && args.HttpStatusCode < 400;
+                if (pageHistoryReady)
+                    addressHistory?.Record(browser.Source, browser.DocumentTitle);
                 UpdateNavigation();
                 ShowStatus(args.IsSuccess ? "" : $"Page could not load ({args.WebErrorStatus}).");
             };
-            browser.SourceChanged += (_, _) => AddressBox.Text = browser.Source;
+            browser.SourceChanged += (_, args) =>
+            {
+                searchSuggestions.SetAddressText(browser.Source);
+                if (!args.IsNewDocument && pageHistoryReady)
+                    addressHistory?.Record(browser.Source, browser.DocumentTitle);
+                UpdateBookmarkButton();
+            };
             browser.HistoryChanged += (_, _) => UpdateNavigation();
             browser.DocumentTitleChanged += (_, _) =>
             {
@@ -188,6 +197,16 @@ internal partial class BrowserTabView : UserControl, IDisposable
             try
             {
                 var file = Path.GetFileName(args.ResultFilePath);
+                if (!disposed && IsVisible && ChromeStoreInstallRequested is { } install &&
+                    ChromeStoreListingId is { } id && WebPage.CoreWebView2 is { } browser &&
+                    string.Equals(Path.GetExtension(file), ".crx", StringComparison.OrdinalIgnoreCase) &&
+                    Uri.TryCreate(args.DownloadOperation.Uri, UriKind.Absolute, out var packageUri) && ChromeWebStore.IsPackageSource(packageUri))
+                {
+                    args.Cancel = args.Handled = true;
+                    var version = browser.Environment.BrowserVersionString;
+                    _ = Dispatcher.BeginInvoke(new Action(() => install(id, version)));
+                    return;
+                }
                 args.Cancel = disposed || !IsVisible || MessagePrompt.Show(Window.GetWindow(this),
                     $"Download “{file}” from this page?", "Browser download",
                     MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes;
@@ -195,6 +214,14 @@ internal partial class BrowserTabView : UserControl, IDisposable
             }
             finally { deferral.Complete(); }
         }));
+    }
+
+    private void Address_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left)
+            return;
+        AddressBox.SelectAll();
+        e.Handled = true;
     }
 
     private void Address_KeyDown(object sender, KeyEventArgs e)
@@ -212,13 +239,15 @@ internal partial class BrowserTabView : UserControl, IDisposable
 
     private void NavigateInput()
     {
-        if (WebPage.CoreWebView2 is not { } browser)
+        if (WebPage.CoreWebView2 is null)
             return;
         if (ResolveNavigationInput(AddressBox.Text) is { } address)
-            browser.Navigate(address.AbsoluteUri);
+            Navigate(address);
         else
             ShowStatus("Enter a search query or a valid HTTP or HTTPS address.");
     }
+
+    private void Navigate(Uri address) => WebPage.CoreWebView2?.Navigate(address.AbsoluteUri);
 
     private void Back_Click(object sender, RoutedEventArgs e)
     {
@@ -254,6 +283,7 @@ internal partial class BrowserTabView : UserControl, IDisposable
         ForwardButton.IsEnabled = WebPage.CoreWebView2?.CanGoForward == true;
         UseInChatButton.IsEnabled = pageReady && !reading;
         ReadPageItem.IsEnabled = pageReady && !reading;
+        UpdateBookmarkButton();
     }
 
     public Task<BrowserExcerpt?> ReadSelectionAsync() => ReadBrowserTextAsync(wholePage: false);
@@ -323,9 +353,12 @@ internal partial class BrowserTabView : UserControl, IDisposable
         if (disposed)
             return;
         disposed = true;
+        if (bookmarks is not null)
+            bookmarks.Changed -= UpdateBookmarkButton;
         searchSuggestions.Dismiss();
         AddressBox.Clear();
         BrowserOptionsMenu.IsOpen = false;
+        StopSelectionSpeech();
         WebPage.Dispose();
         askContextMenuItem = null;
     }

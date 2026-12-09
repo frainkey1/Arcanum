@@ -15,6 +15,10 @@ public partial class MainWindow
     private bool workspaceShown;
     private bool workspaceFullView;
     private int chatSelectionVersion;
+    private BrowserAddressHistory? browserAddressHistory;
+    private BrowserBookmarks? browserBookmarks;
+    private BrowserAddressHistory AddressHistory => browserAddressHistory ??= new(DataDirectory);
+    private BrowserBookmarks Bookmarks => browserBookmarks ??= new(DataDirectory);
 
     private WorkspaceTab? ActiveWorkspaceTab => (WorkspaceTabs.SelectedItem as ListBoxItem)?.Tag as WorkspaceTab;
 
@@ -57,7 +61,11 @@ public partial class MainWindow
             uri => OpenBrowserTab(uri, tab),
             path => OpenFileTab(path, tab),
             anchor => ChooseTeamWorkspace(anchor, tab),
-            () => OpenWorkspaceTerminal(tab));
+            () => OpenWorkspaceTerminal(tab), AddressHistory, Bookmarks);
+        start.StartBrowserOptionsMenu.Style = (Style)FindResource("ChatContextMenu");
+        start.ComposerVisibilityChanged += RefreshWorkspace;
+        start.ExtensionsRequested += OpenBrowserExtensionsSettings;
+        ConfigureBrowserExtensionToolbar(start.ExtensionToolbar);
         tab = AddWorkspaceTab("New tab", start);
         SelectWorkspaceTab(tab);
         start.FocusInput();
@@ -143,7 +151,8 @@ public partial class MainWindow
         Grid.SetRowSpan(WorkspacePane, teamFull || !full ? 2 : 1);
         TranscriptSurface.Visibility = full ? Visibility.Hidden : Visibility.Visible;
         Grid.SetColumnSpan(ComposerSurface, full ? 2 : 1);
-        ComposerSurface.Visibility = teamFull || show && active?.Page is BrowserTabView { ComposerHidden: true }
+        var composerHidden = active?.Page is BrowserTabView { ComposerHidden: true } or WorkspaceStartView { ComposerHidden: true };
+        ComposerSurface.Visibility = teamFull || show && composerHidden
             ? Visibility.Collapsed : Visibility.Visible;
         foreach (FrameworkElement page in WorkspacePages.Children)
             page.Visibility = page == active?.Page ? Visibility.Visible : Visibility.Collapsed;
@@ -205,7 +214,10 @@ public partial class MainWindow
     {
         if (closing)
             return;
-        var browser = new BrowserTabView(GetBrowserEnvironmentAsync);
+        var browser = new BrowserTabView(GetBrowserEnvironmentAsync, AddressHistory, Bookmarks)
+        {
+            ComposerHidden = launcher?.Page is WorkspaceStartView { ComposerHidden: true }
+        };
         browser.SetAccess(desktopPreferences.AllowModelBrowser, desktopPreferences.BrowserDevTools);
         browser.BrowserOptionsMenu.Style = (Style)FindResource("ChatContextMenu");
         var tab = OpenWorkspacePage(uri.Host, browser, launcher);
@@ -213,6 +225,10 @@ public partial class MainWindow
             workspaceFullView = true;
         browser.TitleChanged += title => SetWorkspaceTitle(tab, title);
         browser.OpenInNewTab += address => OpenBrowserTab(address, null);
+        browser.ExtensionsRequested += OpenBrowserExtensionsSettings;
+        ConfigureBrowserExtensionToolbar(browser.ExtensionToolbar);
+        browser.TranslateSelectionRequested += text => ShowBrowserTranslation(browser, text);
+        browser.ChromeStoreInstallRequested += async (id, version) => await InstallChromeStoreExtensionAsync(browser, id, version);
         browser.ComposerVisibilityChanged += RefreshWorkspace;
         browser.AskArcanum += async wholePage =>
         {

@@ -86,7 +86,8 @@ internal static class CodeWorkspaceChecks
             var composer = Find<TextBox>(window, "Composer");
             var history = Find<ListBox>(window, "History");
             var sidebarMark = Find<Viewbox>(window, "SidebarArcanumMark");
-            Require(!sidebarMark.IsVisible, "Chat history should take precedence over the sidebar mark.");
+            Require(sidebarMark.IsVisible && !sidebarMark.IsHitTestVisible,
+                "Chat history should remain clickable over the sidebar mark.");
             composer.Text = "Arcanum draft";
             Switch(window, label);
             Require(window.Title == "Arcanum" && Find<TextBlock>(window, "ChatWorkspaceLabel").Text == label &&
@@ -97,7 +98,7 @@ internal static class CodeWorkspaceChecks
                 "An empty workspace should show the decorative sidebar mark.");
             var historySearch = Find<TextBox>(window, "HistorySearch");
             historySearch.Text = "no matches";
-            Require(!sidebarMark.IsVisible, "The sidebar mark should leave the search results area clear.");
+            Require(sidebarMark.IsVisible, "The sidebar mark should remain visible while searching history.");
             historySearch.Clear();
             composer.Text = $"{label} draft";
             Switch(window, "Arc Chat");

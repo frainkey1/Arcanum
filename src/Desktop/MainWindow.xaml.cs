@@ -161,6 +161,7 @@ public partial class MainWindow : Window
         WindowAppearance.FitStartupWindow(this);
         RestoreSavedWindow();
         InitializeDesktopServices();
+        StartChromeStoreUpdates();
         _ = RefreshHardwareAsync();
         Composer.Focus();
         if (PrimaryWorkspaceModel is { } path)
@@ -1283,6 +1284,8 @@ public partial class MainWindow : Window
             return;
         SaveCurrentWindow();
         closing = true;
+        chromeStoreDownload?.Cancel();
+        chromeStoreUpdateTimer?.Stop();
         composerContextTimer.Stop();
         idleWorkerTimer.Stop();
         contextCountCancellation?.Cancel();
