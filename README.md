@@ -2,7 +2,7 @@
 
 # Arcanum
 
-Local Windows chat with a WPF desktop, SQLite history, and llama.cpp GGUF inference. Turn 1 uses a single loaded model and a single active reply.
+Local Windows chat with a WPF desktop, SQLite history, and llama.cpp GGUF inference.
 
 ## Setup Once Update within the App
 
